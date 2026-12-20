@@ -10,11 +10,6 @@ thoroughness matters more than speed here, and spending tokens on reading source
 
 - **Goal:** get the exact transcript text of a running single-player game, before it becomes pixels. Capture only; the app
   already translates.
-- **Branch:** `research/game-backbuffer`. Work only under `research/`. Never touch `src/`, `MainWindow*`, the `.sln`, or
-  `docs/ARCHITECTURE.md` **on this branch** — the app-side change lands on `main` behind its own D-xx row.
-- **Merge path, decided by the owner 2026-11-15** (this replaces the older "never merges" rule): the tap becomes an
-  **optional** text source in the WinUI app, and **OCR stays the number one extractor**. The injector and everything added
-  to a game folder never go inside the MSIX package — Q-10's separate companion still holds. Phase-2 tasks: `PLAN.md` §6.
 - **Done** for each task = a number, a verdict, and a dated section appended to `README.md` (what ran, the exact command,
   the output, what failed). Commit after each task: `research: RX-n <what was learned>`, staging files **by path** (never
   `git add -A`), message ending with your own co-author line.
@@ -33,60 +28,6 @@ thoroughness matters more than speed here, and spending tokens on reading source
 5. **Ask before** anything that changes the owner's machine outside the repo and the approved game folders (installing
    SDKs system-wide, registry edits, downloads of executables you have not named to the owner).
 6. **Stop and write `[!]` in `README.md`** after two failed attempts at the same step, with what failed. Do not guess.
-
-## Machine facts (M-B, `Naufal-Pratama-AB`)
-
-- Windows 11, **Windows PowerShell 5.1 only (no `pwsh`)**. Git Bash also available. Run `.ps1` with
-  `powershell -NoProfile -ExecutionPolicy Bypass -File <script>`.
-- VS 2022 **Professional** (`C:\Program Files\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe`).
-  .NET SDK present (check `dotnet --list-sdks`); BepInEx 5 plugins target **netstandard2.0 / net35-net472**.
-- **Rogue Trader:** `<example game folder> 40,000 Rogue Trader\` (GOG), `WH40KRT.exe`, Unity **6000.0.64**, **Mono**
-  (`MonoBleedingEdge\`, no `GameAssembly.dll`). Managed code: `WH40KRT_Data\Managed\Assembly-CSharp.dll` and `Code.dll`
-  et al. Unity log: `%USERPROFILE%\AppData\LocalLow\Owlcat Games\Warhammer 40000 Rogue Trader\Player.log`.
-- BepInEx 5.4.23.6 + XUnity 5.6.3.1 are **currently installed** in that folder (from `install.ps1`). For RX-2 you will
-  want XUnity **disabled** so two taps do not fight: move `BepInEx\plugins\XUnity.AutoTranslator` out, or run
-  `install.ps1 -GameDir <dir> -Uninstall` and reinstall BepInEx alone.
-- **Last Train Home:** `D:\SteamLibrary\steamapps\common\LastTrainHome\` (UE4). The **game** executable is
-  `Train\Binaries\Win64\Train-Win64-Shipping.exe`; `Train.exe` at the root is only the launcher, so probing it refuses
-  (correctly) with `-Shipping.exe: no`. `Engine\` sits at the root, three levels above the game exe.
-- **Slime Rancher 2:** `<example game folder>\` (Epic), `SlimeRancher2.exe`, Unity **6000.0.73** **IL2CPP**
-  (`GameAssembly.dll`, no `Managed\`), no anti-cheat. This is the game RX-4 used. It is **not** a UE5 game.
-- **Still Wakes the Deep (UE5):** installed on M-A at `<game folder>` (Epic). The Shipping exe is
-  `Habitat\Binaries\Win64\Habitat-Win64-Shipping.exe`, `Engine\` sits at the root, and the content is IoStore
-  (`Habitat-Windows.utoc/.ucas`). No anti-cheat. UE4SS 4.0.0 loaded into it on 2026-12-06 and reported
-  **UE 5.4 Shipping**: see `ue5/UE4SS-5.4-2026-12-06.txt` and README RX-15 M10a. Nothing was installed in the M-B Steam
-  folder, which never received the game.
-- XUnity source: `<XUnity checkout>` (v5.6.3.1; moved from `<work folder>` on 2026-11-04). REA: `<work folder>` (MCP server; modules `dotnet`,
-  `il2cpp`, `frida`, `ghidra`, `windows`, `process` …; read its `README.md` and `docs/` to run it).
-- Existing branch tools: **there is no game injector on this branch.** `research/text-tap/injector/` does not exist and
-  `tt-inject.exe` / `minhook-hook.cpp` / `tap-probe.cpp` are not tracked on any branch (`main`, `research/game-backbuffer`,
-  `research/text-tap`) nor present on disk — they are only described in `research/text-tap/README.md`, so treat that
-  tooling as gone and RX-5 as from scratch. What does exist: `research/text-tap/native/build.ps1` →
-  `out\llt-tap-host.exe`, a **browser native-messaging host** (CDP route), unrelated to games; and
-  `endpoint.ps1` (the receiver), which RX-2 reuses as-is.
-- Licence log for anything adapted from MIT/BSD code: `ATTRIBUTIONS.md`.
-
-## Machine facts (M-A, `LENOVO`, 2026-12-06)
-
-The research above ran on M-B. This is the second machine, and these are the facts that differ.
-
-- Windows 11, **PowerShell 5.1 only (no `pwsh`)**. VS 2022 **Community**
-  (`C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe`).
-- `core/build.ps1` works unchanged, because it finds VS through `vswhere`. Measured 2026-12-06:
-  **65 / 96 / 89 checks, 0 failures**.
-- **Still Wakes the Deep is installed:** `<game folder>` (Epic install, `.egstore` manifest).
-  The layout is the shape the adapter looks for: `StillWakesTheDeep.exe` (launcher, 347 KB) at the root,
-  `Habitat\Binaries\Win64\Habitat-Win64-Shipping.exe` (169 MB), and `Engine\` at the root.
-  The game's content is IoStore: `Habitat\Content\Paks\Habitat-Windows.utoc` and `.ucas`, whose TOC header
-  carries version **6**. There is **no anti-cheat** binary anywhere in the install.
-- **The Shipping executable carries no version resource.** `ProductVersion` is empty, and the file holds no
-  `++UE5+Release-x.y` marker in ASCII or in UTF-16. `ProcessImageWin32::ProductVersion` therefore answers
-  empty, and `TapAdapter` **refuses** the game. That is RX-15's rule working (refused, never misread), not a defect.
-- **The game has never run on this machine** (no `Q:\...\Habitat\Saved`, no `%LOCALAPPDATA%\Habitat`), so no engine
-  log exists yet. The engine log is the cheap version source that is not a guess: it prints
-  `LogInit: Engine Version: 5.x.y-...` and `Build: ++UE5+Release-5.x`.
-- Tools the owner points at: `the UE4SS release`, `the UE4SS 4.0.0 release`,
-  `UVTD` (UnrealVersionedTypeDump) and `the XUnity.AutoTranslator checkout`.
 
 ## Traps already paid for (do not rediscover them)
 
@@ -170,7 +111,3 @@ and per call send `time | componentType | gameObject path (walk transform.parent
 classifies on.
 
 ## Reporting back to the owner
-
-The owner (Naufal) reads `README.md`. Each dated section: what was tried, exact command, real output (trimmed), numbers,
-verdict, next step. Say plainly what failed and what was not verified. Use English in files even if the owner writes in
-Indonesian.
