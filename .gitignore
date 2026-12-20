@@ -20,3 +20,5 @@ refs/
 # Editor / user files
 *.user
 .vs/
+
+dist/

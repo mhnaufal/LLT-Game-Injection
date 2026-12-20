@@ -1,17 +1,20 @@
 # RX-5: builds the injector, the native loader and the managed tap into out\.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File loader\build.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File loader\build.ps1 -SkipManaged   (no game needed; used by CI)
 #
 # Output, 3 files, no BepInEx and no Harmony anywhere:
 #   out\llt-inject.exe        injects a dll into a running process
 #   out\LltTap.Native.dll     finds the game's Mono and starts the managed tap
-#   out\LltTap.Managed.dll    the polling tap itself
+#   out\LltTap.Managed.dll    the polling tap itself (needs UnityEngine assemblies: skipped with -SkipManaged)
 #
 # refs\ is refreshed from the game folder on every run so nothing Unity or BepInEx is committed.
 
 param(
     [string]$GameDir = '<example game folder> 40,000 Rogue Trader',
-    [ValidateSet('Debug', 'Release')] [string]$Configuration = 'Release'
+    [ValidateSet('Debug', 'Release')] [string]$Configuration = 'Release',
+    # CI has no game install, so no UnityEngine assemblies: build only the three native outputs.
+    [switch]$SkipManaged
 )
 
 $ErrorActionPreference = 'Stop'
@@ -29,17 +32,19 @@ $vcvars = @(
 if (-not $vcvars) { throw "no vcvars64.bat found; install the VS C++ workload" }
 
 # --- references for the managed half ------------------------------------------------------------------------------------
-$data = Get-ChildItem $GameDir -Directory -Filter '*_Data' |
-    Where-Object { Test-Path (Join-Path $_.FullName 'Managed\UnityEngine.CoreModule.dll') } |
-    Select-Object -First 1
-if (-not $data) { throw "$GameDir has no *_Data\Managed\UnityEngine.CoreModule.dll" }
-
 $refs = Join-Path $here 'refs'
-New-Item -ItemType Directory -Path $refs -Force | Out-Null
-foreach ($name in 'UnityEngine.dll', 'UnityEngine.CoreModule.dll') {
-    Copy-Item (Join-Path $data.FullName "Managed\$name") (Join-Path $refs $name) -Force
+if (-not $SkipManaged) {
+    $data = Get-ChildItem $GameDir -Directory -Filter '*_Data' |
+        Where-Object { Test-Path (Join-Path $_.FullName 'Managed\UnityEngine.CoreModule.dll') } |
+        Select-Object -First 1
+    if (-not $data) { throw "$GameDir has no *_Data\Managed\UnityEngine.CoreModule.dll" }
+
+    New-Item -ItemType Directory -Path $refs -Force | Out-Null
+    foreach ($name in 'UnityEngine.dll', 'UnityEngine.CoreModule.dll') {
+        Copy-Item (Join-Path $data.FullName "Managed\$name") (Join-Path $refs $name) -Force
+    }
+    "refs from $($data.Name)"
 }
-"refs from $($data.Name)"
 
 # --- native: injector + loader ------------------------------------------------------------------------------------------
 $compile = @(
@@ -54,13 +59,18 @@ cmd /c $compile
 if ($LASTEXITCODE -ne 0) { throw "native build failed with $LASTEXITCODE" }
 
 # --- managed: the tap ---------------------------------------------------------------------------------------------------
-Push-Location (Join-Path $here 'managed')
-try {
-    & dotnet build LltTap.Managed.csproj -c $Configuration -v minimal --nologo
-    if ($LASTEXITCODE -ne 0) { throw "managed build failed with $LASTEXITCODE" }
-    Copy-Item (Join-Path $here "managed\bin\$Configuration\LltTap.Managed.dll") $out -Force
+if (-not $SkipManaged) {
+    Push-Location (Join-Path $here 'managed')
+    try {
+        & dotnet build LltTap.Managed.csproj -c $Configuration -v minimal --nologo
+        if ($LASTEXITCODE -ne 0) { throw "managed build failed with $LASTEXITCODE" }
+        Copy-Item (Join-Path $here "managed\bin\$Configuration\LltTap.Managed.dll") $out -Force
+    }
+    finally { Pop-Location }
 }
-finally { Pop-Location }
+else {
+    Write-Host 'managed tap skipped (-SkipManaged): out\LltTap.Managed.dll was not built'
+}
 
 "--- built ---"
 Get-ChildItem $out | ForEach-Object { "  {0,-24} {1,8:N1} KB" -f $_.Name, ($_.Length / 1KB) }

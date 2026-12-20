@@ -75,7 +75,16 @@ called `NOTES-ENGINE-STRATEGIES.md` covers what was tried per engine.
 
 You do not need to build anything to use the tool: the release archive has the binaries. If you want to change a tap,
 each folder has a `build.ps1` that needs Visual Studio 2022 (C++ toolset) on the machine; `docs/HANDOVER.md` lists
-the build order and the traps. The release build is done in CI and code-signed there.
+the build order and the traps.
+
+Releases are built by GitHub Actions (`.github/workflows/build.yml`), for free on a public repository. Push a tag such
+as `v0.1.0` and the workflow builds and tests `core/`, builds `loader/` and `shim-unreal/`, runs `tapdriver.exe --check`
+on the staged folder, zips the release files with a SHA-256 file, and publishes them as a GitHub Release.
+
+One file is not built there: `LltTap.Managed.dll`, the managed half of the Unity **Mono** tap. It compiles against the
+game's own `UnityEngine` assemblies, which are not in this repository, so build it locally with
+`loader\build.ps1 -GameDir "<game folder>"` and add it to the release zip next to `LltTap.Native.dll`. Until it is
+there the workflow leaves the release as a **draft**.
 
 ## Licence
 

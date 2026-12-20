@@ -103,6 +103,23 @@ namespace
         return length == 0 ? combined : std::wstring(resolved, length);
     }
 
+    // The release archive is one flat folder (tapdriver.exe beside the taps and the injector), the build tree keeps
+    // the binaries under `loader\out` and `shim-unreal\out` two levels up. Try the tree path first, then the file
+    // beside the exe, and answer the tree path when neither exists so the `--check` line still shows where it looked.
+    bool FileExists(const std::wstring &path);
+    std::wstring ResolveBinary(const std::wstring &relative)
+    {
+        const std::wstring inTree = Resolve(relative);
+        if (FileExists(inTree))
+        {
+            return inTree;
+        }
+        const std::size_t slash = relative.find_last_of(L"\\/");
+        const std::wstring name = slash == std::wstring::npos ? relative : relative.substr(slash + 1);
+        const std::wstring beside = ExeDir() + L"\\" + name;
+        return FileExists(beside) ? beside : inTree;
+    }
+
     bool FileExists(const std::wstring &path)
     {
         return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
@@ -113,7 +130,7 @@ namespace
     // `core\build\shim-unreal\out\LltUnrealShim.dll`, the injector answered 4 ("dll not found"), and nothing attached.
     std::wstring TapPath(const llt::tap::AdapterSpec &spec)
     {
-        return Resolve(std::wstring(L"..\\..\\") + Wide(spec.tapBinary));
+        return ResolveBinary(std::wstring(L"..\\..\\") + Wide(spec.tapBinary));
     }
 
     // The script that builds that binary: its folder minus `out`, plus `build.ps1`.
@@ -804,7 +821,7 @@ int main(const int argc, char **argv)
 
     if (options.injector.empty())
     {
-        options.injector = Resolve(L"..\\..\\loader\\out\\llt-inject.exe");
+        options.injector = ResolveBinary(L"..\\..\\loader\\out\\llt-inject.exe");
     }
 
     if (options.check)

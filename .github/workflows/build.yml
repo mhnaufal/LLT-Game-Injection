@@ -1,0 +1,126 @@
+# Builds the game-tap companion on every push and pull request, zips the release files, and on a version tag (`v1.2.3`)
+# publishes them as a GitHub Release. Windows runners are free on a public repository.
+#
+# The Unity Mono tap also needs `LltTap.Managed.dll`, which compiles against the game's UnityEngine assemblies and so
+# cannot be built here. When it is missing the release is created as a DRAFT, so it can be added before publishing.
+name: build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      managed: ${{ steps.package.outputs.managed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the version
+        id: version
+        shell: pwsh
+        run: |
+          $version = ''
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = $env:GITHUB_REF_NAME.TrimStart('v') }
+          if (-not $version) { $version = '0.0.0-' + $env:GITHUB_SHA.Substring(0, 7) }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build and test the core (tapdriver.exe)
+        shell: powershell
+        run: .\core\build.ps1 -Configuration Release
+
+      - name: Build the injector and the two Unity taps
+        shell: powershell
+        run: .\loader\build.ps1 -Configuration Release -SkipManaged
+
+      - name: Build the Unreal shim
+        shell: powershell
+        run: .\shim-unreal\build.ps1 -Configuration Release
+
+      - name: Stage and zip the release
+        id: package
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $name = "LLT-Game-Injection-$version"
+          $stage = "dist/$name"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item core/build/tapdriver.exe $stage
+          Copy-Item loader/out/llt-inject.exe, loader/out/LltTap.Native.dll, loader/out/LltTap.Il2Cpp.dll $stage
+          Copy-Item shim-unreal/out/LltUnrealShim.dll $stage
+          New-Item -ItemType Directory -Force "$stage/tap-ue4ss/Scripts" | Out-Null
+          Copy-Item tap-ue4ss/Scripts/main.lua "$stage/tap-ue4ss/Scripts/"
+          Copy-Item README.md, COMPANION.md, LICENSE, ATTRIBUTIONS.md $stage
+
+          $managed = Test-Path loader/out/LltTap.Managed.dll
+          if ($managed) {
+            Copy-Item loader/out/LltTap.Managed.dll $stage
+          } else {
+            Write-Host '::warning::LltTap.Managed.dll was not built here (it needs the UnityEngine assemblies from a game). The Unity Mono tap needs it: build it locally with loader\build.ps1 -GameDir <game folder> and add it to the release.'
+          }
+          "managed=$($managed.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          # The driver must find every binary it can attach in the flat release folder. Run the check on a copy outside
+          # the build tree, so it cannot pass by finding `loader\out` and `shim-unreal\out` two levels up the repo.
+          $check = Join-Path $env:RUNNER_TEMP 'check'
+          Remove-Item $check -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item $stage $check -Recurse
+          & (Join-Path $check 'tapdriver.exe') --check
+          if ($LASTEXITCODE -ne 0) { throw 'tapdriver.exe --check failed on the staged release folder' }
+
+          $zip = "dist/$name.zip"
+          Compress-Archive -Path $stage -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Set-Content "dist/$name.zip.sha256" -Encoding ascii
+          Get-Content "dist/$name.zip.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-zip
+          path: |
+            dist/*.zip
+            dist/*.sha256
+
+  release:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-zip
+          path: dist
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          MANAGED: ${{ needs.build.outputs.managed }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          files=(dist/*.zip dist/*.sha256)
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $tag exists; replacing the assets"
+            gh release upload "$tag" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+            exit 0
+          fi
+          if [ "$MANAGED" = "true" ]; then
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "LLT Game Injection $VERSION" --generate-notes
+            exit 0
+          fi
+          {
+            echo 'Draft: the Unity **Mono** tap also needs `LltTap.Managed.dll`, which CI cannot build because it compiles against the game'"'"'s UnityEngine assemblies.'
+            echo 'Build it locally with `loader\build.ps1 -GameDir "<game folder>"`, add it to the zip next to `LltTap.Native.dll`, then publish this release.'
+          } > notes.md
+          gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "LLT Game Injection $VERSION" --draft --notes-file notes.md
