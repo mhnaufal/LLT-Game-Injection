@@ -1,0 +1,133 @@
+[2026-12-06 16:31:58.3544729] UE4SS - v4.0.0 - Git SHA #30afe5ff
+[2026-12-06 16:31:58.3546621] UE4SS Build Configuration: Game__Shipping__Win64 (MSVC)
+[2026-12-06 16:31:58.3591960] No specific game configuration found, using default configuration file
+[2026-12-06 16:31:58.3616230] [PS] Reading image
+[2026-12-06 16:31:58.3618993] [PS] Starting scan
+[2026-12-06 16:31:58.8636553] [PS] Scan finished in 501.6491ms
+[2026-12-06 16:31:58.8637959] [PS] Found EngineVersion: 5.4
+[2026-12-06 16:31:58.8638329] [PS] Found BuildConfiguration: Shipping
+[2026-12-06 16:31:58.8638595] [PS] Found Stats: Off
+[2026-12-06 16:31:58.8638907] [PS] Found GUObjectArray: 0x7ff6c24cf6e0
+[2026-12-06 16:31:58.8639165] [PS] Found GMalloc: 0x7ff6c23e08c8
+[2026-12-06 16:31:58.8639424] [PS] Found FName::ToString: 0x7ff6b9d11160
+[2026-12-06 16:31:58.8639718] [PS] Found FName::FName(wchar_t*): 0x7ff6b9cf2970
+[2026-12-06 16:31:58.8639989] [PS] Found StaticConstructObject_Internal: 0x7ff6b9f0fc30
+[2026-12-06 16:31:58.8640343] [PS] Found FUObjectHashTables::Get(): 0x7ff6b9f19860
+[2026-12-06 16:31:58.8640616] [PS] Found GNatives: 0x7ff6c24ce180
+[2026-12-06 16:31:58.8640915] [PS] Failed to find ConsoleManagerSingleton: ConsoleManagerSingleton: found 2 unique values [7FF6B9B98B80, 7FF6BE4C5ED0]
+[2026-12-06 16:31:58.8641178] [PS] You can supply your own AOB in 'UE4SS_Signatures/ConsoleManager.lua'
+[2026-12-06 16:31:58.8641421] [PS] Found GameEngineTick: 0x7ff6bc282800
+[2026-12-06 16:31:58.8641955] Build configuration: shipping, detected
+[2026-12-06 16:32:15.0889619] FText size detected as 0x10 bytes.
+[2026-12-06 16:32:15.1053200] FText Size: 0x10
+[2026-12-06 16:32:15.1252428] FArchiveState::ArIsTextFormat = 0x28
+[2026-12-06 16:32:15.1253755] FArchiveState::ArIsLoading = 0x28
+[2026-12-06 16:32:15.1255004] FArchiveState::ArIsLoadingFromCookedPackage = 0x28
+[2026-12-06 16:32:15.1256184] FArchiveState::ArPortFlags = 0x30
+[2026-12-06 16:32:15.1257326] FArchiveState::ArIsTransacting = 0x28
+[2026-12-06 16:32:15.1258427] FArchiveState::ArIsSaving = 0x28
+[2026-12-06 16:32:15.1259544] FArchiveState::ArForceUnicode = 0x28
+[2026-12-06 16:32:15.1260638] FArchiveState::ArIsModifyingWeakAndStrongReferences = 0x2B
+[2026-12-06 16:32:15.1261736] FArchiveState::ArUseUnversionedPropertySerialization = 0x28
+[2026-12-06 16:32:15.1263143] FArchiveState::ArWantBinaryPropertySerialization = 0x28
+[2026-12-06 16:32:15.1264301] FArchiveState::ArIsObjectReferenceCollector = 0x2B
+[2026-12-06 16:32:15.1265434] FArchiveState::ArIsPersistent = 0x29
+[2026-12-06 16:32:15.1266511] FArchiveState::ArForceByteSwapping = 0x2A
+[2026-12-06 16:32:15.1267578] FArchiveState::ArIsError = 0x29
+[2026-12-06 16:32:15.1268750] FArchiveState::ArUEVer = 0x40
+[2026-12-06 16:32:15.1269791] FArchiveState::ArIsCriticalError = 0x29
+[2026-12-06 16:32:15.1270795] FArchiveState::ArMaxSerializeSize = 0x38
+[2026-12-06 16:32:15.1271837] FArchiveState::ArShouldSkipCompilingAssets = 0x29
+[2026-12-06 16:32:15.1272899] FArchiveState::ArShouldSkipUpdateCustomVersion = 0x29
+[2026-12-06 16:32:15.1273924] FArchiveState::ArCustomPropertyList = 0x60
+[2026-12-06 16:32:15.1274993] FArchiveState::ArContainsCode = 0x29
+[2026-12-06 16:32:15.1276059] FArchiveState::ArIsNetArchive = 0x2B
+[2026-12-06 16:32:15.1277127] FArchiveState::ArContainsMap = 0x29
+[2026-12-06 16:32:15.1278167] FArchiveState::ArRequiresLocalizationGather = 0x29
+[2026-12-06 16:32:15.1279230] FArchiveState::ArIgnoreArchetypeRef = 0x2A
+[2026-12-06 16:32:15.1282069] FArchiveState::ArNoDelta = 0x2A
+[2026-12-06 16:32:15.1283991] FArchiveState::ArNoIntraPropertyDelta = 0x2A
+[2026-12-06 16:32:15.1285153] FArchiveState::ArIgnoreOuterRef = 0x2A
+[2026-12-06 16:32:15.1286237] FArchiveState::ArIgnoreClassGeneratedByRef = 0x2A
+[2026-12-06 16:32:15.1287307] FArchiveState::ArLicenseeUEVer = 0x48
+[2026-12-06 16:32:15.1288392] FArchiveState::ArIgnoreClassRef = 0x2A
+[2026-12-06 16:32:15.1289445] FArchiveState::ArAllowLazyLoading = 0x2A
+[2026-12-06 16:32:15.1290528] FArchiveState::NextProxy = 0x88
+[2026-12-06 16:32:15.1291616] FArchiveState::ArIsCountingMemory = 0x2B
+[2026-12-06 16:32:15.1292673] FArchiveState::bCustomVersionsAreReset = 0x80
+[2026-12-06 16:32:15.1293764] FArchiveState::ArShouldSkipBulkData = 0x2B
+[2026-12-06 16:32:15.1294847] FArchiveState::ArIsFilterEditorOnly = 0x2B
+[2026-12-06 16:32:15.1295935] FArchiveState::ArIsSaveGame = 0x2B
+[2026-12-06 16:32:15.1296996] FArchiveState::ArUseCustomPropertyList = 0x2B
+[2026-12-06 16:32:15.1298072] FArchiveState::UEP_TotalSize = 0x90
+[2026-12-06 16:32:15.1299128] FArchiveState::ArSerializingDefaults = 0x2C
+[2026-12-06 16:32:15.1300169] FArchiveState::ArEngineVer = 0x4C
+[2026-12-06 16:32:15.1301240] FArchiveState::CustomVersionContainer = 0x58
+[2026-12-06 16:32:15.1302282] FArchiveState::SerializedProperty = 0x70
+[2026-12-06 16:32:15.1504139] UWorld::PerModuleDataObjects = 0x78
+[2026-12-06 16:32:15.1505172] UWorld::ExtraReferencedObjects = 0x68
+[2026-12-06 16:32:15.1506247] UWorld::bPlayersOnlyPending = 0x13D
+[2026-12-06 16:32:15.1507211] UWorld::bWorldWasLoadedThisTick = 0x13B
+[2026-12-06 16:32:15.1508024] UWorld::bShouldForceVisibleStreamingLevels = 0x13E
+[2026-12-06 16:32:15.1508939] UWorld::bSupportsMakingVisibleTransactionRequests = 0xD8
+[2026-12-06 16:32:15.1511738] UWorld::bAggressiveLOD = 0x13C
+[2026-12-06 16:32:15.1514693] UWorld::StreamingLevelsPrefix = 0xC8
+[2026-12-06 16:32:15.1515782] UWorld::bSupportsMakingInvisibleTransactionRequests = 0xDA
+[2026-12-06 16:32:15.1516634] UWorld::bPlayersOnly = 0x13D
+[2026-12-06 16:32:15.1531278] UWorld::DeltaTimeSeconds = 0x6E4
+[2026-12-06 16:32:15.1537230] UWorld::bIsRunningConstructionScript = 0x13C
+[2026-12-06 16:32:15.1539092] UWorld::bAllowDeferredPhysicsStateCreation = 0x108
+[2026-12-06 16:32:15.1540020] UWorld::LastRenderTime = 0x130
+[2026-12-06 16:32:15.1541013] UWorld::StreamingVolumeUpdateDelay = 0x67C
+[2026-12-06 16:32:15.1541872] UWorld::bIsLevelStreamingFrozen = 0x13B
+[2026-12-06 16:32:15.1542648] UWorld::bTriggerPostLoadMap = 0x13B
+[2026-12-06 16:32:15.1543402] UWorld::bInTick = 0x13B
+[2026-12-06 16:32:15.1544119] UWorld::TimeSeconds = 0x6C0
+[2026-12-06 16:32:15.1544816] UWorld::bIsBuilt = 0x13B
+[2026-12-06 16:32:15.1545471] UWorld::DeltaRealTimeSeconds = 0x6E0
+[2026-12-06 16:32:15.1546284] UWorld::bTickNewlySpawned = 0x13B
+[2026-12-06 16:32:15.1546981] UWorld::AuthorityGameMode = 0x158
+[2026-12-06 16:32:15.1547674] UWorld::bPostTickComponentUpdate = 0x13B
+[2026-12-06 16:32:15.1548587] UWorld::bShouldSimulatePhysics = 0x13C
+[2026-12-06 16:32:15.1549291] UWorld::bIsWorldInitialized = 0x13B
+[2026-12-06 16:32:15.1549992] UWorld::bDoDelayedUpdateCullDistanceVolumes = 0x13C
+[2026-12-06 16:32:15.1550675] UWorld::bRequestedBlockOnAsyncLoading = 0x13C
+[2026-12-06 16:32:15.1551382] UWorld::bDropDetail = 0x13C
+[2026-12-06 16:32:15.1552417] UWorld::PlayerNum = 0x678
+[2026-12-06 16:32:15.1553458] UWorld::bIsDefaultLevel = 0x13C
+[2026-12-06 16:32:15.1554518] UWorld::bIsBeingCleanedUp = 0x140
+[2026-12-06 16:32:15.1555585] UWorld::bActorsInitialized = 0x13C
+[2026-12-06 16:32:15.1556618] UWorld::bBegunPlay = 0x13D
+[2026-12-06 16:32:15.1557641] UWorld::bIsCameraMoveableWhenPaused = 0x13E
+[2026-12-06 16:32:15.1558667] UWorld::bMatchStarted = 0x13D
+[2026-12-06 16:32:15.1559731] UWorld::bStartup = 0x13D
+[2026-12-06 16:32:15.1560781] UWorld::bAreConstraintsDirty = 0x13E
+[2026-12-06 16:32:15.1561835] UWorld::bIsTearingDown = 0x13D
+[2026-12-06 16:32:15.1562893] UWorld::bKismetScriptError = 0x13D
+[2026-12-06 16:32:15.1563913] UWorld::bDebugPauseExecution = 0x13D
+[2026-12-06 16:32:15.1564965] UWorld::ActiveLevelCollectionIndex = 0x198
+[2026-12-06 16:32:15.1566031] UWorld::bAllowAudioPlayback = 0x13E
+[2026-12-06 16:32:15.1567076] UWorld::bRequiresHitProxies = 0x13E
+[2026-12-06 16:32:15.1568389] UWorld::bShouldTick = 0x13E
+[2026-12-06 16:32:15.1569519] UWorld::bStreamingDataDirty = 0x13E
+[2026-12-06 16:32:15.1570523] UWorld::bShouldForceUnloadStreamingLevels = 0x13E
+[2026-12-06 16:32:15.1571574] UWorld::NextURL = 0x740
+[2026-12-06 16:32:15.1572627] UWorld::RealTimeSeconds = 0x6D0
+[2026-12-06 16:32:15.1573700] UWorld::bMaterialParameterCollectionInstanceNeedsDeferredUpdate = 0x13F
+[2026-12-06 16:32:15.1574770] UWorld::NextSwitchCountdown = 0x720
+[2026-12-06 16:32:15.1575788] UWorld::bHasEverBeenInitialized = 0x13F
+[2026-12-06 16:32:15.1576825] UWorld::PreparingLevelNames = 0x750
+[2026-12-06 16:32:15.1577886] UWorld::IsInBlockTillLevelStreamingCompleted = 0x144
+[2026-12-06 16:32:15.1578925] UWorld::BlockTillLevelStreamingCompletedEpoch = 0x148
+[2026-12-06 16:32:15.1579998] UWorld::BuildStreamingDataTimer = 0x4A8
+[2026-12-06 16:32:15.1581087] UWorld::URL = 0x5A0
+[2026-12-06 16:32:15.1582149] UWorld::LastTimeUnbuiltLightingWasEncountered = 0x6B8
+[2026-12-06 16:32:15.1583182] UWorld::UnpausedTimeSeconds = 0x6C8
+[2026-12-06 16:32:15.1584168] UWorld::CommittedPersistentLevelName = 0x760
+[2026-12-06 16:32:15.1585215] UWorld::AudioTimeSeconds = 0x6D8
+[2026-12-06 16:32:15.1586263] UWorld::PauseDelay = 0x6E8
+[2026-12-06 16:32:15.1587321] UWorld::NumStreamingLevelsBeingLoaded = 0x73A
+[2026-12-06 16:32:15.1588692] UWorld::bMarkedObjectsPendingKill = 0x768
+[2026-12-06 16:32:15.1589837] UWorld::CleanupWorldTag = 0x76C
+[2026-12-06 16:32:15.1590921] UWorld::UEP_TotalSize = 0x8F8
+[2026-12-06 16:32:15.2400550] [Lua] Exposing size of 'class RC::Unreal::FTextProperty' as 0x10

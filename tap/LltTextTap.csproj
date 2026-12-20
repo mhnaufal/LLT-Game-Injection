@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- RX-2: our own text tap. Deliberately no translation code — see ../README.md §RX-1 for the keep-list this follows.
+       refs\ is filled by build.ps1 from the game's own BepInEx\core and <Game>_Data\Managed, so nothing here pins a
+       path to one machine and no Unity or BepInEx assembly is ever copied into the output. -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>LltTextTap</AssemblyName>
+    <RootNamespace>Llt.TextTap</RootNamespace>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Compile-time only: at runtime these come from BepInEx and the game. Private=false keeps the output to one DLL. -->
+    <Reference Include="BepInEx">
+      <HintPath>refs\BepInEx.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>refs\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- BepInEx 5 is a net35 build compiled against the old single UnityEngine.dll, where MonoBehaviour lived. Unity 6
+         keeps UnityEngine.dll as a facade that forwards to the modules below, so it has to be referenced as well. -->
+    <Reference Include="UnityEngine">
+      <HintPath>refs\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>refs\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>refs\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

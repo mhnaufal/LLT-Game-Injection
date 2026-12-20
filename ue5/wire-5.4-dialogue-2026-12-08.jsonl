@@ -1,0 +1,139 @@
+{"v":1,"kind":"raw","seq":1,"tick":1,"t":18516,"engine":"unreal","panel":"BuildInfoHorizontalBox","widget":"vBuildInfoText","text":"Version 1.0 B1234\r\nDate: 01/01/2001"}
+{"v":1,"kind":"raw","seq":2,"tick":1,"t":18516,"engine":"unreal","panel":"DateTimeInfoHorizontalBox","widget":"vDateTimeText","text":"Date: 01/01/2001\r\nTime: 00:00:00.0000"}
+{"v":1,"kind":"raw","seq":3,"tick":1,"t":18516,"engine":"unreal","panel":"FPS_SizeBox","widget":"vFPSText","text":"FPS : 0"}
+{"v":1,"kind":"raw","seq":4,"tick":1,"t":18516,"engine":"unreal","panel":"CurrentSceneHorizontalBox","widget":"vGameDuration","text":"  (Total 00:00:00)"}
+{"v":1,"kind":"raw","seq":5,"tick":1,"t":18516,"engine":"unreal","panel":"VerticalBox_112","widget":"vInProgressTextBlock","text":"WORK IN PROGRESS - Strictly Confidential"}
+{"v":1,"kind":"raw","seq":6,"tick":1,"t":18516,"engine":"unreal","panel":"CurrentLevelHorizontalBox","widget":"vLevelName","text":"Event_Engineering_B_P"}
+{"v":1,"kind":"raw","seq":7,"tick":1,"t":18516,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vMachineNameText","text":"[MachineName]"}
+{"v":1,"kind":"raw","seq":8,"tick":1,"t":18516,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vNetworkNameText","text":"[NetworkName]"}
+{"v":1,"kind":"raw","seq":9,"tick":1,"t":18516,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vPlayerIdText","text":"[PlayerId]"}
+{"v":1,"kind":"raw","seq":10,"tick":1,"t":18516,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vPlayerTagText","text":"[PlayerTag]"}
+{"v":1,"kind":"raw","seq":11,"tick":1,"t":18516,"engine":"unreal","panel":"Resolution_SizeBox","widget":"vResolutionText","text":"1080x768 [100%]"}
+{"v":1,"kind":"raw","seq":12,"tick":1,"t":18516,"engine":"unreal","panel":"CurrentSceneHorizontalBox","widget":"vSceneDuration","text":"  (Scene 00:00:00)"}
+{"v":1,"kind":"raw","seq":13,"tick":1,"t":18516,"engine":"unreal","panel":"CurrentSceneHorizontalBox","widget":"vSceneNumber","text":"Scene 01"}
+{"v":1,"kind":"raw","seq":14,"tick":1,"t":18516,"engine":"unreal","panel":"AnalyticsHorizontalBox","widget":"vSessionIdText","text":"[SessionId]"}
+{"v":1,"kind":"raw","seq":15,"tick":1,"t":18516,"engine":"unreal","panel":"TimesDiedHorizontalBox","widget":"vTimesDiedText","text":"Times Died : 0"}
+{"v":1,"kind":"raw","seq":16,"tick":1,"t":18516,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"The quick brown fox jumped over the lazy dog\r\nThe quick brown fox jumped over the lazy dog"}
+{"v":1,"kind":"raw","seq":17,"tick":1,"t":18516,"engine":"unreal","panel":"HorizontalBox","widget":"DialogueTimeText","text":"00:00:00"}
+{"v":1,"kind":"raw","seq":18,"tick":706,"t":34735,"engine":"unreal","panel":"Border_0","widget":"Text_Key","text":"{KEY}"}
+{"v":1,"kind":"raw","seq":19,"tick":706,"t":34735,"engine":"unreal","panel":"Overlay_1","widget":"Text_SettingName","text":"{HEADER}"}
+{"v":1,"kind":"raw","seq":20,"tick":706,"t":34735,"engine":"unreal","panel":"HorizontalBox_86","widget":"Text_MissingEditor","text":"Missing Editor"}
+{"v":1,"kind":"raw","seq":21,"tick":706,"t":34735,"engine":"unreal","panel":"HorizontalBox_86","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":22,"tick":706,"t":34735,"engine":"unreal","panel":"HorizontalBox_1","widget":"ChapterTitle","text":"Lorem ipsum dolor sit amet"}
+{"v":1,"kind":"raw","seq":23,"tick":706,"t":34735,"engine":"unreal","panel":"VerticalBox_0","widget":"MyText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":24,"tick":706,"t":34735,"engine":"unreal","panel":"ScaleBox_84","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":25,"tick":706,"t":34735,"engine":"unreal","panel":"ScaleBox_0","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":26,"tick":706,"t":34735,"engine":"unreal","panel":"Overlay_0","widget":"Text_Button","text":"{input action}"}
+{"v":1,"kind":"raw","seq":27,"tick":706,"t":34735,"engine":"unreal","panel":"ScaleBox_0","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":28,"tick":706,"t":34735,"engine":"unreal","panel":"ScaleBox_1","widget":"Text_SettingValue","text":"{value}"}
+{"v":1,"kind":"raw","seq":29,"tick":706,"t":34735,"engine":"unreal","panel":"ScaleBox_93","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":30,"tick":706,"t":34735,"engine":"unreal","panel":"ScaleBox_179","widget":"Text_SettingValue","text":"{value}"}
+{"v":1,"kind":"raw","seq":31,"tick":706,"t":34735,"engine":"unreal","panel":"HorizontalBox_114","widget":"Text_SettingName","text":"{setting_name}"}
+{"v":1,"kind":"raw","seq":32,"tick":706,"t":34735,"engine":"unreal","panel":"HorizontalBox_91","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":33,"tick":706,"t":34735,"engine":"unreal","panel":"HorizontalBox_0","widget":"Text_SettingName","text":"{setting_name}"}
+{"v":1,"kind":"raw","seq":34,"tick":706,"t":34735,"engine":"unreal","panel":"VerticalBox_12","widget":"RichText_Description","text":"{Description}"}
+{"v":1,"kind":"raw","seq":35,"tick":706,"t":34735,"engine":"unreal","panel":"VerticalBox_12","widget":"RichText_DisabledDetails","text":"{DisabledDetails}"}
+{"v":1,"kind":"raw","seq":36,"tick":706,"t":34735,"engine":"unreal","panel":"VerticalBox_12","widget":"RichText_WarningDetails","text":"{WarningDetails}"}
+{"v":1,"kind":"raw","seq":37,"tick":706,"t":34735,"engine":"unreal","panel":"VerticalBox_12","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":38,"tick":706,"t":34735,"engine":"unreal","panel":"VerticalBox_44","widget":"Text_Title","text":"{Title}"}
+{"v":1,"kind":"raw","seq":39,"tick":706,"t":34735,"engine":"unreal","panel":"ScaleBox_0","widget":"Text_GamerTag","text":"{gamertag}"}
+{"v":1,"kind":"raw","seq":40,"tick":706,"t":34735,"engine":"unreal","panel":"VerticalBox_0","widget":"Text_Title","text":"{Title}"}
+{"v":1,"kind":"raw","seq":41,"tick":706,"t":34735,"engine":"unreal","panel":"BuildInfoHorizontalBox","widget":"vBuildInfoText","text":"Version 1.0 B1234"}
+{"v":1,"kind":"raw","seq":42,"tick":706,"t":34735,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"The quick brown fox jumped over the lazy dog\r\nThe quick brown fox jumped over the lazy dog"}
+{"v":1,"kind":"raw","seq":43,"tick":706,"t":34735,"engine":"unreal","panel":"CurrentSceneHorizontalBox","widget":"vSceneNumber","text":"Scene 01"}
+{"v":1,"kind":"raw","seq":44,"tick":706,"t":34735,"engine":"unreal","panel":"CurrentSceneHorizontalBox","widget":"vSceneDuration","text":"  (Scene 00:00:00)"}
+{"v":1,"kind":"raw","seq":45,"tick":706,"t":34735,"engine":"unreal","panel":"CurrentSceneHorizontalBox","widget":"vGameDuration","text":"  (Total 00:00:00)"}
+{"v":1,"kind":"raw","seq":46,"tick":706,"t":34735,"engine":"unreal","panel":"CurrentLevelHorizontalBox","widget":"vLevelName","text":"Event_Engineering_B_P"}
+{"v":1,"kind":"raw","seq":47,"tick":706,"t":34735,"engine":"unreal","panel":"TimesDiedHorizontalBox","widget":"vTimesDiedText","text":"Times Died : 0"}
+{"v":1,"kind":"raw","seq":48,"tick":706,"t":34735,"engine":"unreal","panel":"FPS_SizeBox","widget":"vFPSText","text":"FPS : 0"}
+{"v":1,"kind":"raw","seq":49,"tick":706,"t":34735,"engine":"unreal","panel":"Resolution_SizeBox","widget":"vResolutionText","text":"1080x768 [100%]"}
+{"v":1,"kind":"raw","seq":50,"tick":706,"t":34735,"engine":"unreal","panel":"BuildInfoHorizontalBox","widget":"vBuildInfoText","text":"Version 1.0 B1234\r\nDate: 01/01/2001"}
+{"v":1,"kind":"raw","seq":51,"tick":706,"t":34735,"engine":"unreal","panel":"DateTimeInfoHorizontalBox","widget":"vDateTimeText","text":"Date: 01/01/2001\r\nTime: 00:00:00.0000"}
+{"v":1,"kind":"raw","seq":52,"tick":706,"t":34735,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vPlayerIdText","text":"[PlayerId]"}
+{"v":1,"kind":"raw","seq":53,"tick":706,"t":34735,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vPlayerTagText","text":"[PlayerTag]"}
+{"v":1,"kind":"raw","seq":54,"tick":706,"t":34735,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vMachineNameText","text":"[MachineName]"}
+{"v":1,"kind":"raw","seq":55,"tick":706,"t":34735,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vNetworkNameText","text":"[NetworkName]"}
+{"v":1,"kind":"raw","seq":56,"tick":706,"t":34735,"engine":"unreal","panel":"AnalyticsHorizontalBox","widget":"vSessionIdText","text":"[SessionId]"}
+{"v":1,"kind":"raw","seq":57,"tick":706,"t":34735,"engine":"unreal","panel":"VerticalBox_112","widget":"vInProgressTextBlock","text":"WORK IN PROGRESS - Strictly Confidential"}
+{"v":1,"kind":"raw","seq":58,"tick":770,"t":77594,"engine":"unreal","panel":"Letterbox","widget":"PromptText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":59,"tick":770,"t":77594,"engine":"unreal","panel":"Overlay_0","widget":"Text_Back","text":"{input action}"}
+{"v":1,"kind":"raw","seq":60,"tick":770,"t":77594,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"The quick brown fox jumped over the lazy dog\r\nThe quick brown fox jumped over the lazy dog"}
+{"v":1,"kind":"raw","seq":61,"tick":770,"t":77594,"engine":"unreal","panel":"HorizontalBox","widget":"DialogueTimeText","text":"00:00:00"}
+{"v":1,"kind":"raw","seq":62,"tick":770,"t":77594,"engine":"unreal","panel":"Overlay_1","widget":"Text_SettingName","text":"{HEADER}"}
+{"v":1,"kind":"raw","seq":63,"tick":770,"t":77594,"engine":"unreal","panel":"HorizontalBox_86","widget":"Text_MissingEditor","text":"Missing Editor"}
+{"v":1,"kind":"raw","seq":64,"tick":770,"t":77594,"engine":"unreal","panel":"HorizontalBox_86","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":65,"tick":770,"t":77594,"engine":"unreal","panel":"VerticalBox_0","widget":"MyText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":66,"tick":770,"t":77594,"engine":"unreal","panel":"Border_0","widget":"Text_Key","text":"{KEY}"}
+{"v":1,"kind":"raw","seq":67,"tick":770,"t":77594,"engine":"unreal","panel":"HorizontalBox_1","widget":"ChapterTitle","text":"Lorem ipsum dolor sit amet"}
+{"v":1,"kind":"raw","seq":68,"tick":770,"t":77594,"engine":"unreal","panel":"ScaleBox_84","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":69,"tick":770,"t":77594,"engine":"unreal","panel":"ScaleBox_0","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":70,"tick":770,"t":77594,"engine":"unreal","panel":"Overlay_0","widget":"Text_Button","text":"{input action}"}
+{"v":1,"kind":"raw","seq":71,"tick":770,"t":77594,"engine":"unreal","panel":"HorizontalBox_0","widget":"Text_SettingName","text":"{setting_name}"}
+{"v":1,"kind":"raw","seq":72,"tick":770,"t":77594,"engine":"unreal","panel":"HorizontalBox_114","widget":"Text_SettingName","text":"{setting_name}"}
+{"v":1,"kind":"raw","seq":73,"tick":770,"t":77594,"engine":"unreal","panel":"HorizontalBox_91","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":74,"tick":770,"t":77594,"engine":"unreal","panel":"ScaleBox_0","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":75,"tick":770,"t":77594,"engine":"unreal","panel":"ScaleBox_1","widget":"Text_SettingValue","text":"{value}"}
+{"v":1,"kind":"raw","seq":76,"tick":770,"t":77594,"engine":"unreal","panel":"ScaleBox_93","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":77,"tick":770,"t":77594,"engine":"unreal","panel":"ScaleBox_179","widget":"Text_SettingValue","text":"{value}"}
+{"v":1,"kind":"raw","seq":78,"tick":770,"t":77594,"engine":"unreal","panel":"VerticalBox_12","widget":"RichText_Description","text":"{Description}"}
+{"v":1,"kind":"raw","seq":79,"tick":770,"t":77594,"engine":"unreal","panel":"VerticalBox_12","widget":"RichText_DisabledDetails","text":"{DisabledDetails}"}
+{"v":1,"kind":"raw","seq":80,"tick":770,"t":77594,"engine":"unreal","panel":"VerticalBox_12","widget":"RichText_WarningDetails","text":"{WarningDetails}"}
+{"v":1,"kind":"raw","seq":81,"tick":770,"t":77594,"engine":"unreal","panel":"VerticalBox_12","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":82,"tick":770,"t":77594,"engine":"unreal","panel":"VerticalBox_44","widget":"Text_Title","text":"{Title}"}
+{"v":1,"kind":"raw","seq":83,"tick":770,"t":77594,"engine":"unreal","panel":"BuildInfoHorizontalBox","widget":"vBuildInfoText","text":"Version 1.0 B1234"}
+{"v":1,"kind":"raw","seq":84,"tick":770,"t":77594,"engine":"unreal","panel":"BuildInfoHorizontalBox","widget":"vBuildInfoText","text":"1.6(34793)"}
+{"v":1,"kind":"raw","seq":85,"tick":770,"t":77594,"engine":"unreal","panel":"Overlay_0","widget":"ButtonText","text":"Unlock DLC"}
+{"v":1,"kind":"raw","seq":86,"tick":782,"t":84672,"engine":"unreal","panel":"Overlay_0","widget":"ButtonText","text":"�얞翷"}
+{"v":1,"kind":"raw","seq":87,"tick":796,"t":92266,"engine":"unreal","panel":"VerticalBox_155","widget":"Text_Location","text":"starboard side"}
+{"v":1,"kind":"raw","seq":88,"tick":796,"t":92266,"engine":"unreal","panel":"HorizontalBox","widget":"DialogueTimeText","text":"00:00:00"}
+{"v":1,"kind":"raw","seq":89,"tick":796,"t":92266,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"The quick brown fox jumped over the lazy dog\r\nThe quick brown fox jumped over the lazy dog"}
+{"v":1,"kind":"raw","seq":90,"tick":796,"t":92266,"engine":"unreal","panel":"Letterbox","widget":"PromptText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":91,"tick":796,"t":92266,"engine":"unreal","panel":"Overlay_0","widget":"Text_Back","text":"{input action}"}
+{"v":1,"kind":"raw","seq":92,"tick":796,"t":92266,"engine":"unreal","panel":"JoystickPrompt","widget":"JoystickLEFTText","text":"Left"}
+{"v":1,"kind":"raw","seq":93,"tick":796,"t":92266,"engine":"unreal","panel":"JoystickPrompt","widget":"JoystickRIGHTText","text":"Right"}
+{"v":1,"kind":"raw","seq":94,"tick":796,"t":92266,"engine":"unreal","panel":"VerticalBox_0","widget":"JoystickUPText","text":"Up"}
+{"v":1,"kind":"raw","seq":95,"tick":796,"t":92266,"engine":"unreal","panel":"Letterbox","widget":"PromptText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":96,"tick":796,"t":92266,"engine":"unreal","panel":"Letterbox","widget":"PromptText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":97,"tick":796,"t":92266,"engine":"unreal","panel":"Letterbox","widget":"PromptText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":98,"tick":796,"t":92266,"engine":"unreal","panel":"Letterbox","widget":"PromptText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":99,"tick":796,"t":92266,"engine":"unreal","panel":"Letterbox","widget":"PromptText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":100,"tick":796,"t":92266,"engine":"unreal","panel":"Overlay_0","widget":"Text_Back","text":"{input action}"}
+{"v":1,"kind":"raw","seq":101,"tick":797,"t":94453,"engine":"unreal","panel":"ScaleBox_1","widget":"Text_Header","text":"Lorem ipsum dolor sit ame fb,f."}
+{"v":1,"kind":"raw","seq":102,"tick":797,"t":94453,"engine":"unreal","panel":"ScrollBox","widget":"Text_Description","text":"Lorem ipsum dolor sit amet, consectetur adipiscing elit. Pellentesque venenatis eros non quam imperdiet varius. Aenean a ipsum ut nisi vehicula tempor a vel lorem. Vivamus ligula metus, porttitor sit amet nibh eu, varius posuere sem. Fusce quis aliquet mi,"}
+{"v":1,"kind":"raw","seq":103,"tick":797,"t":94453,"engine":"unreal","panel":"Overlay_0","widget":"Text_Back","text":"{input action}"}
+{"v":1,"kind":"raw","seq":104,"tick":797,"t":94453,"engine":"unreal","panel":"Letterbox","widget":"PromptText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":105,"tick":797,"t":94453,"engine":"unreal","panel":"VerticalBox_155","widget":"Text_Location","text":"starboard side"}
+{"v":1,"kind":"raw","seq":106,"tick":799,"t":95500,"engine":"unreal","panel":"Letterbox","widget":"Text_Tutorial","text":"Press <input id=\"run\" width=\"40\" height=\"40\"/> to run"}
+{"v":1,"kind":"raw","seq":107,"tick":824,"t":106594,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Trots:  Look. There's no escaping that there's gonnae be a dozen more rigs up here by the end of next year,"}
+{"v":1,"kind":"raw","seq":108,"tick":834,"t":111313,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Trots:  because they pricks in Westminster want their grubby wee hands on Scotland's oil."}
+{"v":1,"kind":"raw","seq":109,"tick":841,"t":114578,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Gibbo:  Ah Christ, no this again."}
+{"v":1,"kind":"raw","seq":110,"tick":846,"t":116953,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Trots:  The Beira's already down to the bare bones,"}
+{"v":1,"kind":"raw","seq":111,"tick":851,"t":119328,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Trots:  and Cadal are just gonnae make more cuts to get other rigs on the go."}
+{"v":1,"kind":"raw","seq":112,"tick":859,"t":123047,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Trots:  If we don't take industrial action soon, this place..."}
+{"v":1,"kind":"raw","seq":113,"tick":862,"t":124407,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Gibbo:  Aw come on!"}
+{"v":1,"kind":"raw","seq":114,"tick":866,"t":126282,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Trots:  IF we don't take industrial action soon,"}
+{"v":1,"kind":"raw","seq":115,"tick":872,"t":129094,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Trots:  this place will be even more of a deathtrap than it already is."}
+{"v":1,"kind":"raw","seq":116,"tick":879,"t":132297,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"O'Connor:  He's got a point though, Gibbo."}
+{"v":1,"kind":"raw","seq":117,"tick":884,"t":134625,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"O'Connor:  We're doon to a skeleton crew in the Pontoons and it's ropey as fuck doon there."}
+{"v":1,"kind":"raw","seq":118,"tick":890,"t":137375,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Gibbo:  Workers of the world, unite!"}
+{"v":1,"kind":"raw","seq":119,"tick":893,"t":138797,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Gibbo:  What do you think Caz?"}
+{"v":1,"kind":"raw","seq":120,"tick":895,"t":139750,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Caz:  Och I dunno."}
+{"v":1,"kind":"raw","seq":121,"tick":900,"t":142078,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Caz:  I'm just here to fix the leccy."}
+{"v":1,"kind":"raw","seq":122,"tick":903,"t":143469,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Trots:  What do you think will be keeping the lights on if this place falls apart?"}
+{"v":1,"kind":"raw","seq":123,"tick":912,"t":147610,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Gibbo:  That's coal, ya numpty."}
+{"v":1,"kind":"raw","seq":124,"tick":914,"t":148547,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"ALL:  (laughter)"}
+{"v":1,"kind":"raw","seq":125,"tick":943,"t":161688,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Caz:  How ye doing, boys?"}
+{"v":1,"kind":"raw","seq":126,"tick":945,"t":162610,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Brodie:  No bad, Caz."}
+{"v":1,"kind":"raw","seq":127,"tick":948,"t":164000,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Brodie:  Raffs here's a bit shaky though."}
+{"v":1,"kind":"raw","seq":128,"tick":953,"t":166297,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Brodie:  Going to be the lad's first solo dive this morning."}
+{"v":1,"kind":"raw","seq":129,"tick":958,"t":168625,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Caz:  That right?"}
+{"v":1,"kind":"raw","seq":130,"tick":960,"t":169532,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Caz:  Ach, you'll be awright pal."}
+{"v":1,"kind":"raw","seq":131,"tick":964,"t":171360,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Caz:  Especially with the big man here looking out for ye."}
+{"v":1,"kind":"raw","seq":132,"tick":968,"t":173157,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Raffs:  Have you done it before?"}
+{"v":1,"kind":"raw","seq":133,"tick":971,"t":174532,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Caz:  Christ no!"}
+{"v":1,"kind":"raw","seq":134,"tick":974,"t":175907,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Caz:  I'll stick to the leccy thanks."}
+{"v":1,"kind":"raw","seq":135,"tick":978,"t":177782,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Caz:  I'm not great in tight spaces and it's blowing a gale out there."}
+{"v":1,"kind":"raw","seq":136,"tick":985,"t":181000,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Brodie:  Really filling the lad with confidence there, Caz."}
+{"v":1,"kind":"raw","seq":137,"tick":991,"t":183735,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Caz:  Ach... Sorry wee man..."}
+{"v":1,"kind":"raw","seq":138,"tick":997,"t":186469,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Caz:  Don't worry about it."}
+{"v":1,"kind":"raw","seq":139,"tick":1000,"t":187828,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Caz:  Brodie's got ye."}

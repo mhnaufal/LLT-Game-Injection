@@ -1,0 +1,84 @@
+{"v":1,"kind":"raw","seq":1,"tick":1,"t":219,"engine":"unreal","panel":"BuildInfoHorizontalBox","widget":"vBuildInfoText","text":"Version 1.0 B1234\r\nDate: 01/01/2001"}
+{"v":1,"kind":"raw","seq":2,"tick":1,"t":219,"engine":"unreal","panel":"DateTimeInfoHorizontalBox","widget":"vDateTimeText","text":"Date: 01/01/2001\r\nTime: 00:00:00.0000"}
+{"v":1,"kind":"raw","seq":3,"tick":1,"t":219,"engine":"unreal","panel":"FPS_SizeBox","widget":"vFPSText","text":"FPS : 0"}
+{"v":1,"kind":"raw","seq":4,"tick":1,"t":219,"engine":"unreal","panel":"CurrentSceneHorizontalBox","widget":"vGameDuration","text":"  (Total 00:00:00)"}
+{"v":1,"kind":"raw","seq":5,"tick":1,"t":234,"engine":"unreal","panel":"VerticalBox_112","widget":"vInProgressTextBlock","text":"WORK IN PROGRESS - Strictly Confidential"}
+{"v":1,"kind":"raw","seq":6,"tick":1,"t":234,"engine":"unreal","panel":"CurrentLevelHorizontalBox","widget":"vLevelName","text":"Event_Engineering_B_P"}
+{"v":1,"kind":"raw","seq":7,"tick":1,"t":234,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vMachineNameText","text":"[MachineName]"}
+{"v":1,"kind":"raw","seq":8,"tick":1,"t":234,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vNetworkNameText","text":"[NetworkName]"}
+{"v":1,"kind":"raw","seq":9,"tick":1,"t":234,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vPlayerIdText","text":"[PlayerId]"}
+{"v":1,"kind":"raw","seq":10,"tick":1,"t":234,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vPlayerTagText","text":"[PlayerTag]"}
+{"v":1,"kind":"raw","seq":11,"tick":1,"t":234,"engine":"unreal","panel":"Resolution_SizeBox","widget":"vResolutionText","text":"1080x768 [100%]"}
+{"v":1,"kind":"raw","seq":12,"tick":1,"t":234,"engine":"unreal","panel":"CurrentSceneHorizontalBox","widget":"vSceneDuration","text":"  (Scene 00:00:00)"}
+{"v":1,"kind":"raw","seq":13,"tick":1,"t":234,"engine":"unreal","panel":"CurrentSceneHorizontalBox","widget":"vSceneNumber","text":"Scene 01"}
+{"v":1,"kind":"raw","seq":14,"tick":1,"t":234,"engine":"unreal","panel":"AnalyticsHorizontalBox","widget":"vSessionIdText","text":"[SessionId]"}
+{"v":1,"kind":"raw","seq":15,"tick":1,"t":234,"engine":"unreal","panel":"TimesDiedHorizontalBox","widget":"vTimesDiedText","text":"Times Died : 0"}
+{"v":1,"kind":"raw","seq":16,"tick":1,"t":234,"engine":"unreal","panel":"HorizontalBox_86","widget":"Text_MissingEditor","text":"Missing Editor"}
+{"v":1,"kind":"raw","seq":17,"tick":1,"t":234,"engine":"unreal","panel":"HorizontalBox_86","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":18,"tick":1,"t":234,"engine":"unreal","panel":"Overlay_1","widget":"Text_SettingName","text":"{HEADER}"}
+{"v":1,"kind":"raw","seq":19,"tick":1,"t":234,"engine":"unreal","panel":"Border_0","widget":"Text_Key","text":"{KEY}"}
+{"v":1,"kind":"raw","seq":20,"tick":1,"t":234,"engine":"unreal","panel":"HorizontalBox_1","widget":"ChapterTitle","text":"Lorem ipsum dolor sit amet"}
+{"v":1,"kind":"raw","seq":21,"tick":1,"t":234,"engine":"unreal","panel":"VerticalBox_0","widget":"MyText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":22,"tick":1,"t":234,"engine":"unreal","panel":"ScaleBox_84","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":23,"tick":1,"t":234,"engine":"unreal","panel":"ScaleBox_0","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":24,"tick":1,"t":234,"engine":"unreal","panel":"ScaleBox_0","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":25,"tick":1,"t":234,"engine":"unreal","panel":"ScaleBox_1","widget":"Text_SettingValue","text":"{value}"}
+{"v":1,"kind":"raw","seq":26,"tick":1,"t":234,"engine":"unreal","panel":"ScaleBox_93","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":27,"tick":1,"t":234,"engine":"unreal","panel":"ScaleBox_179","widget":"Text_SettingValue","text":"{value}"}
+{"v":1,"kind":"raw","seq":28,"tick":1,"t":234,"engine":"unreal","panel":"Overlay_0","widget":"Text_Button","text":"{input action}"}
+{"v":1,"kind":"raw","seq":29,"tick":1,"t":234,"engine":"unreal","panel":"HorizontalBox_0","widget":"Text_SettingName","text":"{setting_name}"}
+{"v":1,"kind":"raw","seq":30,"tick":1,"t":234,"engine":"unreal","panel":"HorizontalBox_114","widget":"Text_SettingName","text":"{setting_name}"}
+{"v":1,"kind":"raw","seq":31,"tick":1,"t":234,"engine":"unreal","panel":"HorizontalBox_91","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":32,"tick":1,"t":234,"engine":"unreal","panel":"VerticalBox_12","widget":"RichText_Description","text":"{Description}"}
+{"v":1,"kind":"raw","seq":33,"tick":1,"t":234,"engine":"unreal","panel":"VerticalBox_12","widget":"RichText_DisabledDetails","text":"{DisabledDetails}"}
+{"v":1,"kind":"raw","seq":34,"tick":1,"t":234,"engine":"unreal","panel":"VerticalBox_12","widget":"RichText_WarningDetails","text":"{WarningDetails}"}
+{"v":1,"kind":"raw","seq":35,"tick":1,"t":234,"engine":"unreal","panel":"VerticalBox_12","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":36,"tick":1,"t":234,"engine":"unreal","panel":"VerticalBox_44","widget":"Text_Title","text":"{Title}"}
+{"v":1,"kind":"raw","seq":37,"tick":1,"t":234,"engine":"unreal","panel":"ScaleBox_0","widget":"Text_GamerTag","text":"{gamertag}"}
+{"v":1,"kind":"raw","seq":38,"tick":1,"t":234,"engine":"unreal","panel":"VerticalBox_0","widget":"Text_Title","text":"{Title}"}
+{"v":1,"kind":"raw","seq":39,"tick":1,"t":234,"engine":"unreal","panel":"BuildInfoHorizontalBox","widget":"vBuildInfoText","text":"Version 1.0 B1234"}
+{"v":1,"kind":"raw","seq":40,"tick":1,"t":234,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"The quick brown fox jumped over the lazy dog\r\nThe quick brown fox jumped over the lazy dog"}
+{"v":1,"kind":"raw","seq":41,"tick":1,"t":234,"engine":"unreal","panel":"HorizontalBox","widget":"DialogueTimeText","text":"00:00:00"}
+{"v":1,"kind":"raw","seq":42,"tick":1,"t":234,"engine":"unreal","panel":"CurrentSceneHorizontalBox","widget":"vSceneNumber","text":"Scene 01"}
+{"v":1,"kind":"raw","seq":43,"tick":1,"t":234,"engine":"unreal","panel":"CurrentSceneHorizontalBox","widget":"vSceneDuration","text":"  (Scene 00:00:00)"}
+{"v":1,"kind":"raw","seq":44,"tick":1,"t":234,"engine":"unreal","panel":"CurrentSceneHorizontalBox","widget":"vGameDuration","text":"  (Total 00:00:00)"}
+{"v":1,"kind":"raw","seq":45,"tick":1,"t":234,"engine":"unreal","panel":"CurrentLevelHorizontalBox","widget":"vLevelName","text":"Event_Engineering_B_P"}
+{"v":1,"kind":"raw","seq":46,"tick":1,"t":234,"engine":"unreal","panel":"TimesDiedHorizontalBox","widget":"vTimesDiedText","text":"Times Died : 0"}
+{"v":1,"kind":"raw","seq":47,"tick":1,"t":234,"engine":"unreal","panel":"FPS_SizeBox","widget":"vFPSText","text":"FPS : 0"}
+{"v":1,"kind":"raw","seq":48,"tick":1,"t":234,"engine":"unreal","panel":"Resolution_SizeBox","widget":"vResolutionText","text":"1080x768 [100%]"}
+{"v":1,"kind":"raw","seq":49,"tick":1,"t":234,"engine":"unreal","panel":"BuildInfoHorizontalBox","widget":"vBuildInfoText","text":"Version 1.0 B1234\r\nDate: 01/01/2001"}
+{"v":1,"kind":"raw","seq":50,"tick":1,"t":234,"engine":"unreal","panel":"DateTimeInfoHorizontalBox","widget":"vDateTimeText","text":"Date: 01/01/2001\r\nTime: 00:00:00.0000"}
+{"v":1,"kind":"raw","seq":51,"tick":1,"t":234,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vPlayerIdText","text":"[PlayerId]"}
+{"v":1,"kind":"raw","seq":52,"tick":1,"t":234,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vPlayerTagText","text":"[PlayerTag]"}
+{"v":1,"kind":"raw","seq":53,"tick":1,"t":234,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vMachineNameText","text":"[MachineName]"}
+{"v":1,"kind":"raw","seq":54,"tick":1,"t":234,"engine":"unreal","panel":"UserInfoHorizontalBox","widget":"vNetworkNameText","text":"[NetworkName]"}
+{"v":1,"kind":"raw","seq":55,"tick":1,"t":234,"engine":"unreal","panel":"AnalyticsHorizontalBox","widget":"vSessionIdText","text":"[SessionId]"}
+{"v":1,"kind":"raw","seq":56,"tick":1,"t":234,"engine":"unreal","panel":"VerticalBox_112","widget":"vInProgressTextBlock","text":"WORK IN PROGRESS - Strictly Confidential"}
+{"v":1,"kind":"raw","seq":57,"tick":60,"t":50953,"engine":"unreal","panel":"Letterbox","widget":"PromptText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":58,"tick":60,"t":50953,"engine":"unreal","panel":"Overlay_0","widget":"Text_Back","text":"{input action}"}
+{"v":1,"kind":"raw","seq":59,"tick":60,"t":50953,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"The quick brown fox jumped over the lazy dog\r\nThe quick brown fox jumped over the lazy dog"}
+{"v":1,"kind":"raw","seq":60,"tick":60,"t":50953,"engine":"unreal","panel":"HorizontalBox","widget":"DialogueTimeText","text":"00:00:00"}
+{"v":1,"kind":"raw","seq":61,"tick":60,"t":50953,"engine":"unreal","panel":"Overlay_1","widget":"Text_SettingName","text":"{HEADER}"}
+{"v":1,"kind":"raw","seq":62,"tick":60,"t":50953,"engine":"unreal","panel":"HorizontalBox_86","widget":"Text_MissingEditor","text":"Missing Editor"}
+{"v":1,"kind":"raw","seq":63,"tick":60,"t":50953,"engine":"unreal","panel":"HorizontalBox_86","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":64,"tick":60,"t":50953,"engine":"unreal","panel":"VerticalBox_0","widget":"MyText","text":"Text Block"}
+{"v":1,"kind":"raw","seq":65,"tick":60,"t":50953,"engine":"unreal","panel":"Border_0","widget":"Text_Key","text":"{KEY}"}
+{"v":1,"kind":"raw","seq":66,"tick":60,"t":50953,"engine":"unreal","panel":"HorizontalBox_1","widget":"ChapterTitle","text":"Lorem ipsum dolor sit amet"}
+{"v":1,"kind":"raw","seq":67,"tick":60,"t":50953,"engine":"unreal","panel":"ScaleBox_84","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":68,"tick":60,"t":50953,"engine":"unreal","panel":"ScaleBox_0","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":69,"tick":60,"t":50953,"engine":"unreal","panel":"Overlay_0","widget":"Text_Button","text":"{input action}"}
+{"v":1,"kind":"raw","seq":70,"tick":60,"t":50953,"engine":"unreal","panel":"HorizontalBox_0","widget":"Text_SettingName","text":"{setting_name}"}
+{"v":1,"kind":"raw","seq":71,"tick":60,"t":50953,"engine":"unreal","panel":"HorizontalBox_114","widget":"Text_SettingName","text":"{setting_name}"}
+{"v":1,"kind":"raw","seq":72,"tick":60,"t":50953,"engine":"unreal","panel":"HorizontalBox_91","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":73,"tick":60,"t":50953,"engine":"unreal","panel":"ScaleBox_0","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":74,"tick":60,"t":50953,"engine":"unreal","panel":"ScaleBox_1","widget":"Text_SettingValue","text":"{value}"}
+{"v":1,"kind":"raw","seq":75,"tick":60,"t":50953,"engine":"unreal","panel":"ScaleBox_93","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":76,"tick":60,"t":50953,"engine":"unreal","panel":"ScaleBox_179","widget":"Text_SettingValue","text":"{value}"}
+{"v":1,"kind":"raw","seq":77,"tick":60,"t":50953,"engine":"unreal","panel":"VerticalBox_12","widget":"RichText_Description","text":"{Description}"}
+{"v":1,"kind":"raw","seq":78,"tick":60,"t":50953,"engine":"unreal","panel":"VerticalBox_12","widget":"RichText_DisabledDetails","text":"{DisabledDetails}"}
+{"v":1,"kind":"raw","seq":79,"tick":60,"t":50953,"engine":"unreal","panel":"VerticalBox_12","widget":"RichText_WarningDetails","text":"{WarningDetails}"}
+{"v":1,"kind":"raw","seq":80,"tick":60,"t":50953,"engine":"unreal","panel":"VerticalBox_12","widget":"Text_SettingName","text":"{setting name}"}
+{"v":1,"kind":"raw","seq":81,"tick":60,"t":50953,"engine":"unreal","panel":"VerticalBox_44","widget":"Text_Title","text":"{Title}"}
+{"v":1,"kind":"raw","seq":82,"tick":60,"t":50953,"engine":"unreal","panel":"BuildInfoHorizontalBox","widget":"vBuildInfoText","text":"Version 1.0 B1234"}
+{"v":1,"kind":"raw","seq":83,"tick":60,"t":50953,"engine":"unreal","panel":"BuildInfoHorizontalBox","widget":"vBuildInfoText","text":"1.6(34793)"}
+{"v":1,"kind":"raw","seq":84,"tick":60,"t":50953,"engine":"unreal","panel":"Overlay_0","widget":"ButtonText","text":"Unlock DLC"}

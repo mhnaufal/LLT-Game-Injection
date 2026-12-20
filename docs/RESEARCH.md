@@ -1,0 +1,1677 @@
+# Development log — the text of a Unity / Unreal game, before it is pixels
+
+This is the record of how the game-tap companion was researched and built, kept as it was written (RX-1 onwards, with
+the measurements behind each step). For what the tool is and how to use it, see `README.md` at the repository root;
+for the install and run steps, `COMPANION.md`.
+
+**Single-player games only** — never an online title or one with anti-cheat (GWENT, Master Duel, Crab Game are out).
+
+**Why this route.** `minhook-hook.cpp` (GDI text APIs) fires zero times on Unity and Unreal: both draw glyphs from their
+own atlases. XUnity.AutoTranslator (MIT) hooks Unity's own text setters (`UnityEngine.UI.Text`, TextMeshPro, NGUI,
+IMGUI) through BepInEx, generically, and sends each string to a translation endpoint we choose. Pointing that endpoint
+at `127.0.0.1` makes it a transcript tap with no per-game reverse engineering.
+
+## Pieces
+
+| file | what it does |
+|---|---|
+| `endpoint.ps1` | XUnity's `CustomTranslate` endpoint (`GET /?from=&to=&text=`, body = the answer). Answers with the original text so the game looks unchanged, and appends every new line, timestamped, to `Documents\llt-unity-transcript.txt`. TcpListener, so no URL ACL and no admin |
+| `install.ps1` | Detects Mono vs IL2CPP (`GameAssembly.dll`), downloads pinned BepInEx + XUnity into a fresh `%TEMP%` folder, prints each SHA-256, extracts into the game, and writes `AutoTranslatorConfig.ini` pointing at the endpoint. `-Uninstall` removes exactly what it added |
+
+Pinned: BepInEx 5.4.23.6 (Mono) or BepInEx 6 BE #704 (IL2CPP, the build XUnity's README names); XUnity 5.6.3.1.
+All four URLs returned 200 on 2026-11-02.
+
+## Run (on the machine with the game)
+
+```powershell
+powershell -File endpoint.ps1
+powershell -File install.ps1 -GameDir "<game folder>" -From en -To ja
+# start the game, play a dialogue scene, then:
+Get-Content "$env:USERPROFILE\Documents\llt-unity-transcript.txt" -Tail 20
+powershell -File install.ps1 -GameDir "<game folder>" -Uninstall
+```
+
+`<game folder>\BepInEx\LogOutput.log` says whether BepInEx and the plugin loaded; that is the first place to look if
+the transcript stays empty.
+
+## What to record
+
+1. Did the plugin load (log line), and on which backend.
+2. Do dialogue lines arrive **whole**, or once per typed-out character (a typewriter effect calls `set_text` per step)?
+3. Latency: transcript timestamp against a screen recording of the same line.
+4. Noise: how much UI/menu text arrives alongside dialogue, and whether the speaker name is a separate string.
+5. Anything that breaks: missing text components, a crash on load, a game update that removes BepInEx.
+
+## Measured in Rogue Trader (2026-11-02, M-B, GOG build, Unity 6000.0.64, Mono)
+
+**The tap works.** BepInEx 5.4.23.6 + XUnity 5.6.3.1 loaded on first launch (one warning: `TMP_Text_SetCharArray_Hook3`
+not found for TextMeshPro 1.4.0, which did not stop text arriving). 107 unique strings in ~80 s of menu and play.
+
+- **Dialogue arrives whole, at once.** The cogitator scene's narration, e.g. *"The system cannot carry out your command
+  despite the eager compliance of the machine spirits. One thing is certain, the problem does not lie in the cogitator's
+  mechanisms."*, is one string — no typewriter steps, no OCR, no settle window.
+- **Choices arrive too:** `[Step away from the cogitator]`, `[Awaken the cogitator]`, `[Examine the log]`, … as separate
+  strings, which the OCR route has never read reliably.
+- **Speaker names are separate strings** (`Abelard`, `Idira`, `Uralon the Cruel`).
+- **Problem 1, sentences split at glossary links.** Rogue Trader marks terms (`machine spirits`, `cogitator`, `lumens`) as
+  rich-text links, and XUnity translates rich text per segment, so one sentence reaches the endpoint as `The` /
+  `cogitator` / `: protocol :` / `do grant you access to the cogitator's systems.`. Next thing to try: `HandleRichText=False`
+  in `[Behaviour]`, so the whole tagged string is sent once and the tags are stripped on our side.
+- **Problem 2, noise.** UI labels, item names, enemy names and **developer placeholders that never show on screen**
+  (`Bark text Bark text …`, `Hint text Hint text Hint text`, `Test object name`, `[Skill check name`) all go through the
+  same setter. A dialogue-only transcript needs a filter: by source component (XUnity's `EnableTranslationScoping` / text
+  component type) or by length and shape.
+- Ordering is by arrival; a long narration can land before the short sentence fragments around it (see 15:45:59).
+
+**Problem 1 fixed, same day: `HandleRichText=False`.** With it, each narration line arrives **whole**, tags included
+(`<i><color=#3C2D0A>The <b><link="Encyclopedia:Cogitator">cogitator</link></b>'s vid-screen …`), and choices arrive
+numbered (`<alpha=#85>1.<alpha=#FF><indent=1.2em>[Awaken the cogitator]</indent>`). A rerun needs the cache cleared:
+XUnity never re-requests a line already in `Translation\<lang>\Text\_AutoGeneratedTranslations.txt`.
+The one new artefact is that the dialogue history panel re-sets every line wrapped in one more `<i><color>`, so each line
+arrives twice. `endpoint.ps1` now strips tags, collapses whitespace, and deduplicates on that plain text, while still
+replying with the original so the game keeps its markup. Over the cogitator scene that took 39 raw strings to 34 unique
+lines in reading order, choices echoed as `Fr13ndS1: [Examine the log]`. Recommended `[Behaviour]`: `HandleRichText=False`.
+
+**Verdict.** For a Unity game this is the exact text, the same instant it is set, with no per-game reverse engineering —
+strictly better than OCR for single-player Unity titles, and the opposite of shippable (BepInEx is injection by
+another name; D-07). It is a research oracle and a ground-truth generator for OCR CER on real game text.
+
+Sources: XUnity.AutoTranslator README (CustomTranslate: `from`, `to`, `text`; body is the result; IL2CPP needs BepInEx 6
+BE), github.com/bbepis/XUnity.AutoTranslator.
+
+## RX-1 · XUnity's capture path, read end to end (2026-11-02, M-B)
+
+Docs only, no code — that is RX-1's rule. Source read: `<XUnity checkout>`, commit `08324a5`, tag
+`v5.6.3.1`. Line numbers are that commit's.
+
+### 1. Call graph, translation branches pruned
+
+```
+BepInEx doorstop winhttp.dll -> BepInEx loads plugins at process start
+  Plugin.BepInEx\AutoTranslatorPlugin.cs:70        Awake() -> PluginLoader.LoadWithConfig(this)
+  Plugin.Core\PluginLoader.cs                      Bootstrapper: a GameObject + AutoTranslationPlugin (MonoBehaviour)
+  Plugin.Core\AutoTranslationPlugin.cs:107         Initialize()
+      HooksSetup.cs:106                            InstallTextHooks()
+        per framework: HookingHelper.PatchAll(XxxHooks.All, Settings.ForceMonoModHooks)
+  XUnity.Common\Utilities\HookingHelper.cs:60/:107 PatchAll -> PatchType
+        Prepare(Harmony)        -> false means "this game has no such type/overload", hook skipped
+        TargetMethod(Harmony)   -> MethodBase  (Mono)
+        TargetMethodPointer()   -> IntPtr      (IL2CPP)
+        Harmony.Patch by reflection (PatchMethod12 / PatchMethod20)         <- preferred
+        else PatchWithExternHooks: MM_Detour (Mono, MonoMod trampoline) or ML_Detour (IL2CPP detour)
+  every hook's Postfix -> AutoTranslationPlugin.Hook_TextChanged(ui, onEnable)   AutoTranslationPlugin.cs:765
+        info = ui.GetOrCreateTextTranslationInfo()
+        active = DiscoverComponent(ui, info) -> ui.IsComponentActive()
+        //XuaLogger.AutoTranslator.Warn( ui.GetText( info ) );    <-- THE CAPTURE POINT, commented out
+        TranslateOrQueueWebJob(ui, null, active, info)   :986    <-- everything we do not want
+```
+
+**One commented line is the whole tap.** Everything above it is plumbing we must re-implement; everything below it is
+translation we skip.
+
+### 2. Where each fact we need comes from
+
+| fact | file:line | note |
+|---|---|---|
+| the text | `Extensions\ComponentExtensions.cs:351` → `Text\DefaultTextComponentManipulator.cs:29` | cached reflective read of the `text` property. Read only; `SetText` is never called by us |
+| component alive? | `ComponentExtensions.cs:178 IsComponentActive` | `gameObject.activeInHierarchy && behaviour.enabled` |
+| which framework? | `ComponentExtensions.cs:198 IsKnownTextType`, `:214 IsKnownTextMeshProType` | assignability against `TMP_Text / Text / UILabel / TextMesh / TextField / TextElement` |
+| **gameObject path** | `ComponentExtensions.cs:618 GetPath` (+ `GetPathSegments`) | builds `/parent/child/...` by walking `transform.parent` |
+| precedent for RX-3 | `ComponentExtensions.cs:339 SupportsLineParser` | already compares that path against a configured list (`GameLogTextPaths`), i.e. XUnity reached the classification idea first and made it a per-game config |
+
+### 3. Type and method resolution — the part that has to work on an unknown game
+
+- **Mono:** `XUnity.Common\Constants\UnityTypes.cs:533 FindType` walks `AppDomain.CurrentDomain.GetAssemblies()` and calls
+  `assembly.GetType(name, false)`. Not `Type.GetType` with an assembly-qualified name: walking every loaded assembly is
+  what lets it find `TMPro.TMP_Text` when TMP lives in a game-private assembly.
+- **IL2CPP:** `:593 FindType` uses `Il2CppUtilities.GetIl2CppClass(namespace, typeName)` for the native class pointer,
+  and `Initialize()` (`:28`) force-loads every `.dll` beside the plugin so the proxy type exists.
+- **IL2CPP method pointer:** `UnityTypes.cs:305-402` → `Il2CppUtilities.GetIl2CppMethod(UnityTypes.Text?.ClassPointer,
+  "set_text", typeof(void), typeof(string))` (`Utilities\Il2CppUtilities.cs:99`), which is
+  `il2cpp_class_get_method_from_name`. One static pointer per target: `Text_Methods.IL2CPP.set_text`, `.OnEnable`,
+  `TMP_Text_Methods.IL2CPP.set_text`, … Class lookup is `:81`; the IL2CPP `this` proxy is
+  `:33 CreateProxyComponentWithDerivedType`.
+- Names that matter for a first pass: `UnityEngine.UI.Text` (`UnityEngine.UI.dll`), `TMPro.TMP_Text` and
+  `TMPro.TextMeshProUGUI`/`TextMeshPro`, `UnityEngine.TextMesh`.
+
+### 4. Hook inventory: 28 text hooks over 7 frameworks, plus 9 managed-only
+
+Counted from `^\s*typeof\(` per file, 2026-11-02.
+
+| file | hook classes | targets |
+|---|---|---|
+| `Hooks\UGUIHooks.cs` | 2 | `UnityEngine.UI.Text.set_text`, `.OnEnable` |
+| `Hooks\TextMeshProHooks.cs` | 13 | `TMP_Text.set_text`; `SetText(StringBuilder)` / `(string,bool)` / `(string,float,float,float)`; `SetCharArray(char[])` / `(char[],int,int)` / `(int[],int,int)`; `TextMeshProUGUI`+`TextMeshPro` `set_text` and `OnEnable`; `maxVisibleCharacters`; a KoiKatsu `TextWindow.SetText` |
+| `Hooks\TextMeshHooks.cs` | 3 | `TextMesh.set_text`, `GameObject.SetActive`, `active` (TextMesh has no `OnEnable`) |
+| `Hooks\NGUIHooks.cs` | 2 | `UILabel.set_text`, `.OnEnable` |
+| `Hooks\UtageHooks.cs` | 5 | Utage VN engine |
+| `Hooks\FairyGUIHooks.cs` | 2 | `FairyGUI.TextField.text` |
+| `Hooks\UIElementsHooks.cs` | 1 | `UIElements.TextElement.text` |
+| `Hooks\Managed\PluginTranslationHooks.cs` | 6 | other plugins' own translation caches |
+| `Hooks\Managed\TextGetterCompatHooks.cs` | 3 | "text getter compatibility" mode |
+| `Hooks\Managed\IMGUIHooks.cs`, `IMGUIWindowFunctions.cs`, `IMGUIBlockerHooks.cs` | built in code, not `typeof` lists | `GUI.DoLabel/DoButton/DoWindow/Box/…` via the `GUIContent` argument, **Mono only** |
+| `Hooks\ImageHooks.cs`, `TextAssetHooks.cs` | 22 / 2 | textures and TextAssets — not our problem |
+
+**Which of the 28 bound in Rogue Trader is not measurable from the current log.** `BepInEx\LogOutput.log` records only
+failures; `HookingHelper.cs:167` logs `Hooked <type>.<method> through Harmony hooks.` at **Debug**, and
+`BepInEx\config\BepInEx.cfg` reads `LogLevels = Fatal, Error, Warning, Message, Info`. Adding `Debug` to that one line
+turns the list on. What the log does show:
+
+```
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type TMPro.TMP_Text and name SetCharArray and parameters (int[], int, int)
+[Warning:XUnity.AutoTranslator] Could not hook 'TMP_Text_SetCharArray_Hook3'. Likely due differences between different versions of the engine or text framework.
+[Info   :XUnity.AutoTranslator] Loaded XUnity.AutoTranslator into Unity [6000.0.64f1] game.
+```
+
+So TMP 1.4.0 under Unity 6000.0.64.5 has no `SetCharArray(int[],int,int)` overload. The other twelve TMP hooks went
+through the same `Prepare`/`TargetMethod` path and would have warned the same way had they failed — that warning is the
+only one in the log, which is the nearest thing to proof they resolved.
+
+### 5. Keep vs skip
+
+**Keep — the capture half, 6 files plus 1 IL2CPP helper:**
+
+1. `Hooks\UGUIHooks.cs` — both hook classes (2 of 2).
+2. `Hooks\TextMeshProHooks.cs` — `TMP_Text_text_Hook`, `TMP_Text_SetText_Hook2`, `TeshMeshProUGUI_text_Hook`,
+   `TeshMeshPro_text_Hook`, `TeshMeshProUGUI_OnEnable_Hook`, `TeshMeshPro_OnEnable_Hook` (6 of 13).
+3. `XUnity.Common\Utilities\HookingHelper.cs` — the `Prepare`/`TargetMethod`/patch-or-fall-back protocol only.
+4. `XUnity.Common\Constants\UnityTypes.cs` — `FindType` and about ten type names, not the other ~60.
+5. `Plugin.Core\Extensions\ComponentExtensions.cs` — `GetText`, `IsComponentActive`, `IsKnownTextType`, `GetPath`,
+   `GetPathSegments`. Not `SetText`, not the font/resize helpers.
+6. `Plugin.Core\Text\DefaultTextComponentManipulator.cs` — the `GetText` half only.
+7. IL2CPP only: `XUnity.Common\Utilities\Il2CppUtilities.cs` (`GetIl2CppClass`, `GetIl2CppMethod`,
+   `CreateProxyComponentWithDerivedType`, `InvokeMethod`) plus the proxy assemblies.
+
+**Skip — the translation half, and the framework hooks a Unity gamepad/RPG does not need:** `TextTranslationInfo`,
+`TextTranslationCache`, `TranslationManager`, all endpoints, `SpamChecker`, `ResizeCache`, `FontCache`, `RichTextParser`,
+`UnityTextParsers`, `CallOrigin`, `ImageHooks`, `TextAssetHooks`, `XUnity.ResourceRedirector`, `DebugConsole`, scene scan,
+fallback fonts, the NGUI/FairyGUI/Utage/TextMesh/IMGUI/UIElements hook families, and the plugin-translation and
+text-getter-compat modes.
+
+**Why `HandleRichText` split sentences (the measured Problem 1):** `Text\RichTextParser.cs:25` returns
+`Settings.HandleRichText && ui.SupportsRichText()`, and `:49` bails out entirely when it is false; default is `true`
+(`Configuration\Settings.cs:283`). With it on, one tagged line is cut at `<link>` boundaries and each segment is a
+separate request. Our tap has no such step: one setter call = one string.
+
+### 6. Numbers and verdict
+
+- 28 text hook classes across 7 frameworks; **7 of them are all a Unity RPG needs** (2 UGUI + 5 TMP), and Rogue Trader
+  only ever exercises the TMP ones.
+- The capture half is **6 files and one line of behaviour** (`Hook_TextChanged`'s commented `GetText`), out of a
+  ~250-file plugin. That is the small executable's whole spec.
+- Everything hard about this was already solved upstream and is re-implementable without a plugin framework: resolve by
+  name across loaded assemblies, hook the setter, read the `text` property, walk `transform.parent` for the path.
+- **Not verified:** which hooks bound (needs `Debug` in `BepInEx.cfg`), and whether `UI.Text` hooks are needed at all in
+  this title — Rogue Trader is TMP-only as far as the log and the string shapes show.
+
+Next: RX-2, a BepInEx 5 plugin of our own that keeps only §5's keep-list, emits `{time, type, path, text}` as JSONL to
+`127.0.0.1:7070`, and is compared line-for-line against the XUnity transcript above.
+
+## RX-2 · Our own tap, compared against XUnity on the same run (2026-11-02, M-B)
+
+Code in `tap/`. BepInEx 5 plugin, capture only: no translation, no `SetText` back, no cache, no
+endpoints, no font or resize work. **15.5 KB**, 4 source files, 13 hook labels over 11 patch targets.
+
+Both taps ran at once on the same cogitator scene (18:04:48–18:07:01), so the comparison is one run, not two.
+
+| | |
+|---|---|
+| tap | 2 012 raw lines, **388 distinct texts** |
+| oracle (XUnity) | 37 distinct texts this run |
+| **common** | **37 / 37** |
+| oracle-only (a line we missed) | **0** |
+| tap-only | 347, and almost all of it UI |
+
+**Nothing XUnity saw was missed.** The 37 is small because XUnity's own translation cache suppresses repeat requests
+(`_AutoGeneratedTranslations.txt` was recreated during run 2), which is exactly the trap this folder already recorded —
+so the oracle is a floor here, not a ceiling.
+
+### Which hooks this game actually uses
+
+| label | emissions |
+|---|---|
+| `tmpugui.onenable` | 1 162 |
+| `tmp.text` | 850 |
+| the other 11 labels | **0** |
+
+Rogue Trader writes through `TMP_Text.set_text` and `OnEnable` only. `SetText` ×3 and `SetCharArray` ×2 never fire, and
+neither does anything UGUI or UIElements. RX-1's guess of 7 hooks would have been enough *for this title*; the widened
+13 cost nothing and cover a game that writes through the other TMP entry points.
+
+### Two failed runs, both my bugs, both worth recording
+
+1. **Run 1 (16:54).** `emitted 1527`, file stopped at 81. The writer nulled its file handle on the first write failure
+   and never reopened, so the queue silently absorbed the rest.
+2. **Run 2 (17:57).** `emitted 1884`, file stopped at 78. Same shape, different cause: a `TcpClient.Connect` retry sat
+   inline in the writer loop and never returned, so the writer blocked for the whole run and the queue filled. Ruled
+   out first, by measurement: `Documents\` is **not** OneDrive-redirected, and 200 `AutoFlush` appends cost **18 ms**
+   (0.09 ms/line). A socket inside the game process bought nothing.
+
+Run 3 after the fixes: **2 012 of 2 012 lines written**, no backlog warnings. What changed:
+
+- The file is the only sink. TCP is gone from the plugin; `tap-endpoint.ps1` is a `Get-Content -Wait` follower.
+- `Stop()` drains: `CompleteAdding()` plus `writer.Join(3000)`, because `OnDestroy` is the last thing to run and a
+  background thread dies the instant it returns.
+- A writer that stops consuming is now visible during the run: `writer is behind: N line(s) queued, M emitted`.
+- **`emitted` counters prove nothing on their own** — always compare them with the bytes on disk.
+
+### Read the JSONL as UTF-8, not as ANSI
+
+The tap writes BOM-less UTF-8. Windows PowerShell 5.1 decodes that as ANSI, so an em-dash becomes `â€"` and every
+non-ASCII line looks different from the oracle's. It cost one phantom "oracle-only" line before `Get-Content -Encoding
+UTF8` went into `compare.ps1` and `tap-endpoint.ps1`. For reference the same trap is already recorded for
+`tests/data/**/*.json` in the repo memory.
+
+### Reproduce
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tap\build.ps1 -Deploy
+# play the scene (XUnity endpoint.ps1 on 7070 and/or tap-endpoint.ps1 following the jsonl)
+powershell -NoProfile -ExecutionPolicy Bypass -File tap\compare.ps1 -OracleBaseline <lines before the run>
+```
+
+### Verdict
+
+RX-2 passes: **the same text XUnity produces, per line, with the component type and the `transform.parent` path
+attached**, from 15.5 KB of our own code with no translation half. What it does not prove: that every game uses the same
+two hooks (only that this one does), or anything about IL2CPP (RX-4) or about dropping BepInEx (RX-5).
+
+### RX-3 starting point, free with the data
+
+Grouping the same run by path already separates dialogue from UI:
+
+| path prefix | lines |
+|---|---|
+| `SurfacePCView(Clone)/SurfaceDynamicPartPCView` | 994 |
+| `SurfacePCView(Clone)/SurfaceStaticPartPCView` | 210 |
+| `OvertipDestructibleObjectPCView(Clone)/ScaledGroup` | 136 |
+| `SurfaceDialogHistoryEntity(Clone)` | 110 |
+| `InventorySlotNewView(Clone)/Item` | 96 |
+| `[WidgetFactoryStash]/SurfaceAnswerPCView(Clone)` | 45 |
+
+213 of the 2 012 lines are under a path containing `Answer`, `Dialog` or `BookEvent`, and the narration line the oracle
+also saw arrives on `.../OvertipBarkBlockPCView/BarkMovedContainer/Label`. That is the classification candidate list for
+RX-3, measured rather than guessed.
+
+## RX-3a · The path filter, measured on the RX-2 run (2026-11-02, M-B)
+
+No new game run: `tap/classify.ps1` reads the JSONL RX-2 already produced. Six carriers, each inspected
+and each carrying exactly one kind of text in Rogue Trader:
+
+| rule | carrier | texts |
+|---|---|---|
+| `cue` | `.../SurfaceDialogPCView/.../SurfaceDialogCueView/Text` | 22 |
+| `answer` | `.../SurfaceAnswerPCView/Text` | 23 |
+| `bark` | `.../OvertipBarkBlockPCView/.../Label`, `.../BarkController/BarkMovedContainer/BarkLabel` | 3 |
+| `speaker` | `.../SurfaceDialogPCView/.../SpeakerName`, `.../AnswerName` | 2 |
+| `history` | `.../SurfaceDialogHistoryEntity` | 16, all duplicates of `answer` with a `Fr13ndS1: ` prefix |
+| `placeholder` | on the four carriers above | 6, on screen never |
+
+**Result: 50 real dialogue lines out of 384 distinct texts — 13.0%, from a stream that is 81.3% UI.**
+`llt-tap-dialogue.txt` (56 rows before the placeholder rule, 50 after) is that filtered transcript.
+
+The 6 placeholders are worth naming because they are the trap this folder already warned about, now with counts:
+`Bark text …` ×3 (with a keyboard-mashed tail one of them), `WW`, `Text`, `0.Option`. A text that arrives on a dialogue
+carrier is still not necessarily dialogue.
+
+**Precision 50/50 on manual review of all 56 candidates; recall is unknown**, and that is exactly what RX-3b is for: the
+filter proves a line *can* be classified by path, not that every line the game shows takes one of these paths. One scene
+is also one sample.
+
+Slip-ups worth keeping:
+
+- Rules must match on the path with `(Clone)` stripped; instantiated views carry the suffix and a rule written against
+  the class name silently matches nothing.
+- A text can appear on more than one path. Counting distinct texts and writing the transcript must both walk the same
+  distinct set, or the file gets rows the count does not know about (58 vs 56 before the fix).
+- Piping `classify.ps1` through `Select-Object -First N` aborted the pipeline before the file was written; the script
+  must run unpiped or redirected.
+
+## RX-3b · Ground truth from the game's own dialogue view (2026-11-02, M-B)
+
+A path filter can be right for the wrong reason, so the next run asked the game instead of inferring.
+`tap/ModelDump.cs` finds the live dialogue view — **`Kingmaker.Code.UI.MVVM.View.Dialog.SurfaceDialog.
+SurfaceDialogPCView`** — and every two seconds writes one JSON line with that view's scalar fields and every TMP text
+underneath it, paths included. Read-only reflection; nothing is assigned and no game method is called.
+
+Run 4: 15 dumps, **63 distinct texts inside the dialogue panel**. Compared against the filter on that same run by
+`compare-model.ps1`:
+
+| | |
+|---|---|
+| truth: texts the dialogue view held | 63 |
+| filter kept | 52 (`cue` 22, `answer` 23, `speaker` 4, `bark` 3) |
+| **genuinely missed dialogue** | **0** |
+| missed, breakdown | 13 `Fr13ndS1: [choice]` history duplicates (dropped on purpose) + 4 view noise (`Hint text`, `-`, `WW`, `New Text`) |
+| extra | 6 = 3 barks (outside the view) + 3 real lines no 2 s dump ever sampled |
+
+**So on real, non-duplicate dialogue: 46 of 46 recalled, 52 of 52 kept lines are dialogue.** Precision and recall are
+both 100% for this scene, and the 46 = 63 − 13 − 4 accounts for the whole truth set.
+
+### The filter had two bugs the ground truth exposed
+
+1. **First path won.** `Pasqal` is both a party-member label and the dialogue speaker. The filter labelled a text by the
+   first path it appeared on, so the party label hid the speaker line. It now keeps the **most dialogue-like** label
+   across all occurrences (priority `cue > answer > speaker > bark > history > placeholder > vote > ui`).
+2. **Two carriers were missing and one was wrong.** `CuePlace/Divider2/Text` carries the split-out link text
+   (`: protocol :`) and is now `cue`; `New Text` is TMP filler and is now a placeholder; `VotesBlockTop` produced only
+   `WW`, so the vote block is no longer counted as dialogue.
+
+### What the model says about hooking the game instead (RX-3's original proposal)
+
+The view's own scalar fields are plumbing — `m_SpeakerContentFadeTime`, `m_HidePosY`, `m_VisibleState`. **The dialogue
+text is not a string field on the view**: it lives in the TMP children of `SurfaceDialogPCView` and in the MVVM view-model
+behind them. So "hook Owlcat's setter instead of every text component" would mean hooking the view-model, and the path
+filter already gets 100%/100% without any game-specific hook. The remaining argument for the VM route is durability
+across a game patch that renames UI objects, plus speaker attribution out of the model rather than out of a `SpeakerName`
+component — not accuracy on today's build.
+
+### Limits
+
+- The dump samples every 2 s, so **it can miss a line that appears and vanishes between ticks** — that is why 3 real lines
+  count as "extra". The truth set is therefore a *floor*: it cannot prove recall beyond what it sampled.
+- One scene, one game build (`6000.0.64f1`), one path set. Owlcat's names are not a Unity convention.
+- `REA` (`<work folder>`) is now installed and could settle the VM question statically; it is not needed for any number
+  above.
+
+## RX-5 · Our own loader: no BepInEx, no Harmony, no restart (2026-11-03, M-B)
+
+`loader/` — three files, **300 KB total**, nothing copied into the game folder:
+
+| file | size | job |
+|---|---|---|
+| `llt-inject.exe` | 140 KB | `OpenProcess` → `CreateRemoteThread(LoadLibraryW)` |
+| `LltTap.Native.dll` | 149 KB | loads the game's own `mono-2.0-bdwgc.dll`, attaches, starts the managed tap |
+| `LltTap.Managed.dll` | 11 KB | polls text components at 10 Hz, writes the same JSONL |
+
+No BepInEx, no Harmony, no MinHook, **and no code patching of the game at all**. Everything BepInEx provides that the tap
+actually needed was two things: the Mono embedding API (which the game exports) and a MonoBehaviour on Unity's main
+thread. The second one is solved by borrowing a callback Unity already publishes — `PlayerLoop.SetPlayerLoop` inserts a
+system, `Camera.onPreCull` is the fallback — so the first main-thread tick creates the poller and the pump detaches. That
+is what removes the restart requirement: BepInEx must be present *before* the process starts, a `LoadLibrary` does not.
+
+### Measured, injected into a game already running
+
+Rogue Trader was launched normally, taken into the cogitator dialogue, and only then injected — no restart.
+
+- **820 lines each side of a 66 s window.** Injected (poll) 182 distinct, BepInEx (11 setter hooks) 177 in the same
+  window: **151 common, 31 poll-only, 25 hooks-only**.
+- Every one of the 31 poll-only lines is a **placeholder or static value** (`-`, `-[`, `]-`, `Test object name`,
+  `Bark text …`, `Hint text …`): polling reports state, so it sees values that exist without having been set in that
+  window. Every one of the 25 hooks-only lines is a **transient** overwritten inside 100 ms (`0%`, `--`, `Empty`, `55`).
+  Neither set contains dialogue.
+- **Dialogue: 49 of 49 body lines and choices.** The only two lines BepInEx had and the injector did not are the speaker
+  labels `Uralon the Cruel` and `Rogue Trader`, and they are absent from the injected capture entirely — they were on
+  screen **before** the tap existed. A tap cannot capture what it was not there for; that is a property of injecting
+  mid-session, not a polling bug.
+
+### Polling vs setter hooks, as a design choice
+
+| | setter hooks (RX-2) | polling (RX-5) |
+|---|---|---|
+| dependencies | BepInEx + HarmonyX, game restarted | none, inject into a running process |
+| sees | every value ever set, including instantly-overwritten ones | the state that actually persists |
+| misses | nothing that goes through `TMP_Text`/`UI.Text` | anything replaced within one interval (100 ms) |
+| `SetText`/`SetCharArray` | needs a hook per overload | free — it reads the result |
+| speaker/answer attribution | per component path | per component path, same |
+
+For subtitles the poll is the better trade: the transients it misses are HUD numbers, and it removes a whole dependency
+tree.
+
+### Traps, all paid for on this task
+
+- `mono_class_from_name` wants the **managed namespace**: our class is `Llt.Bootstrap`, not `LltTap.Bootstrap`, and the
+  loader failed with a bare "not found" until the string matched.
+- `mono_runtime_invoke` on a `static void Start()` passes **no argument array**; a one-parameter signature silently does
+  not match `mono_class_get_method_from_name(..., 0)`.
+- The toolhelp process entry always carries `.exe`, so `llt-inject WH40KRT` matched nothing until the code appended it.
+- The game runs **elevated** (GOG launcher), so the injector has to be too, or `OpenProcess` fails with 5.
+- A log opened with plain `fopen` is locked for the whole session and cannot be read while the game is up; `_fsopen`
+  with `_SH_DENYNO` is the fix.
+- `mono_thread_attach` wants the domain pointer, not a pointer to the local variable holding it.
+
+## RX-4 · IL2CPP: native tap, setter hooks, no BepInEx (2026-11-03, M-B)
+
+Game: **Slime Rancher 2** (Epic), `GameAssembly.dll` 90.8 MB, 241 exported `il2cpp_*` functions, no `Managed` folder.
+Loader: `LltTap.Il2Cpp.dll`, **193 KB**, same injector as RX-5.
+
+The Mono design does not survive the trip: there is no managed runtime to load an assembly into, so `PlayerLoop` and
+`mono_runtime_invoke` are both unavailable and the tap is native C++ end to end. `il2cpp_thread_attach` + the il2cpp
+API replace them.
+
+**Two designs, and the first one's failure is the useful part.**
+
+1. *Polling* (same shape as RX-5): hook `Time.get_deltaTime` for a main-thread frame, then `Object.FindObjectsOfType`
+   to get the components. The frame hook worked and the call worked —
+   `stats: frames 268305, polls 183, FindObjectsOfType 40, validated 0` — but **0 of the 40 returned objects passed the
+   class-pointer check**. Reading elements out of a returned il2cpp array needs that build's array-data offset, and
+   guessing 32 was wrong. An offset that varies per IL2CPP version is not a foundation.
+2. *Setters* (this version, and exactly what RX-2 does on Mono): hook `set_text` on `TextMeshProUGUI`. The detour is
+   handed the instance and the new string as **arguments**, so there is no array, no offset, no polling interval, and no
+   chance of reading a stale value. Hooking `TextMeshPro` and `TMP_Text` as well costs nothing and is a no-op here:
+   all three names resolve to one compiled address (`set_text` is declared once and inherited), which the loader now
+   reports as such instead of as a hook failure.
+
+**Result: 258 lines, 201 distinct texts, all from `set_text(TextMeshProUGUI)`, in the menu alone** — with the component
+type and `transform.parent` path attached, in the identical JSON shape RX-2 writes, so `classify.ps1`, `compare.ps1`
+and `compare-model.ps1` work on IL2CPP output without a change.
+
+Measured traps, in the order they cost time:
+
+- **`MethodInfo`'s first field is the compiled method pointer** — reading it and range-checking against
+  `GameAssembly.dll` is what makes hooking safe, and it succeeded on this build.
+- The **il2cpp array data offset** is not reliably 32; do not enumerate objects by hand, hook the setter instead.
+- `il2cpp_object_get_class` takes `Il2CppObject*`, which for us is `void*` — a `void**` parameter silently compiles as a
+  different signature and fails at the call, not at the declaration.
+- Inherited setters collapse to one address: dedupe on the **target pointer**, not on the class name.
+- The game must be **closed to relink** the DLL, since a loaded DLL cannot be overwritten.
+- Slime Rancher 2's UI has a `/GameContext/__TextMeasureTempObject` scratch node that emits real strings through the
+  same setter — the IL2CPP equivalent of Rogue Trader's placeholder noise, and something RX-3's filter will need a rule
+  for.
+
+**Verdict.** The IL2CPP track works: 193 KB, no BepInEx, injected into a running game, same output shape as Mono. What
+it has not been asked to do is anything but a menu — no dialogue scene, no classification, no CER.
+
+## RX-12 · The transcript, measured (2026-11-20, M-B) — scorer built, capture pending
+
+RX-12's gate is PLAN.md §6's: **more than 95% of dialogue lines kept, fewer than 2% of non-dialogue lines kept** on Last
+Train Home. Measuring that needs two things a capture cannot supply on its own: a verdict to measure, and a human saying
+which events were really captions. The second is the labels file, and it is the reason this task needed code first.
+
+**Labels are event indices, never text.** PLAN.md's Verify line says the game's text stays out of git. A labels file keyed
+on strings would put it straight back, so the `seq` the shim already writes is carried through `RawText` and `Verdict` and
+the labels name that number:
+
+```
+# one directive per line; '#' starts a comment; seq comes from the wire's "seq" field
+line 42        # event 42 is a caption — this is what recall is measured against
+speaker 41     # event 41 is a name plate
+
+```
+
+Anything not labelled is "not dialogue" by construction, which is also exactly how the leakage figure is defined.
+
+**`tapscore.exe <capture.jsonl> <labels.txt> [-v]`** groups the wire by tick the same way `wirereplay.exe` does, runs the
+ladder over it, and prints four numbers:
+
+| number | definition |
+|---|---|
+| recall | labelled captions that came out as `LINE`, over labelled captions |
+| precision | `LINE` verdicts whose seq is a labelled caption, over all `LINE` verdicts |
+| leakage | `LINE` + `Speaker` verdicts for unlabelled events, over all unlabelled events — the 2% in the gate |
+| pairing | `LINE` verdicts carrying a non-empty speaker, over all `LINE` verdicts |
+
+`-v` prints the offenders as **seq and widget name only**, and never the text, so its output can be pasted into a doc.
+
+**Proved against the save-screen capture as a smoke test** (832 raw events, 6 ticks, a deliberately thin 1-caption label):
+recall 0/1, precision 0/0, **leakage 90 verdicts for 830 unlabelled events = 10.8%**, pairing 0/0. The 90 are the ladder
+promoting the encyclopedia screen's changing pairs to name plates — the leakage the gate exists to catch, visible before
+a single line of game text was written down.
+
+**Obtained 2026-11-20:** a dialogue capture exists — one cutscene and its aftermath, 32 captions, 19 name plates — and it
+is scored below. RX-12's gate does not pass yet; the two defects that explain it are named there. A Rogue Trader capture
+and its scoring follow the same section.
+
+**A capture belongs to one process.** The shim is injected, so a game restart silently ends the capture while the player
+carries on: on 2026-11-20 a session was armed at 07:23 (`pid 1284`), the game was restarted at 07:30 (`pid 9372`), and
+fifteen minutes of played dialogue produced nothing — the wire's last tick was 07:22 and the last caption in it was the one
+read at the moment of injection. Check `Get-Process` against the process the shim was injected into, and re-run
+`inject.ps1` after every restart. The first scan after injection reads everything already on screen, so arming mid-scene
+still captures the line that is up.
+
+### The cutscene crash, and the watch list that had to be pruned (2026-11-20, M-B)
+
+The dialogue run did not end in a capture. It ended with UE's own message box — *"アプリケーションを実行中に純粋仮想関数が
+呼ばれました(GIsRunning == 1)"*, a pure virtual call while the application was running — and the game exited.
+
+What the two logs say, in order:
+
+| time | event |
+|---|---|
+| 23:23:20 | cutscene `BP_CutscenePlayer6` starts, dialogue `DT_Onboarding_D09` begins |
+| 23:23:25 | the pure-virtual message appears; the game stops |
+| 23:24:10 | the owner closes the box, which is the last line of `Train.log` |
+
+The shim's last lines before the stop are the evidence: a scan that named **ten widgets `None/None`** — objects whose
+panel and widget ids no longer resolved — and read empty text from them. Those are not widgets at all any more. A
+cutscene tears its HUD down, the game destroys those `UWidget`s, and the watch list holds **raw pointers** with nothing to
+invalidate them. The next scan read the memory that used to hold each widget. The "FText" it found was no longer one, the
+call through its vtable landed on the CRT's pure-virtual stub, and UE's handler stopped the process. `SEH` cannot save a
+call like that: the stub does not fault, it asks the handler for a fatal message box.
+
+Two changes in `UnrealShim.cpp`, each closing one half:
+
+- **The watch list is pruned against the walk.** `ScanTextWidgets` already visits every live object, so its own visitor
+  now records the text widgets it saw, and any watch whose object is not in that set is dropped — with its name-cache entry,
+  or an address the engine recycles would never be watched again. The list's claim, *"this pointer is a widget"*, is true
+  by construction again.
+- **The M10c call refuses more than a wrong address.** Before the call: the text pointer must be 8-aligned; the vtable must
+  be aligned and inside the image; all four `ITextData` slots must be inside the image, inside `.text`, and pairwise
+  different; and the `GetDisplayString` slot must not match the pure-virtual stub's shape (`mov rax,[handler]; test rax,rax;
+  jz +3; jmp rax`). Every refusal is counted and the first three are logged as `diag ftext [m10c]: refused the engine call`,
+  because a refusal and an unchanged widget look identical on the wire.
+
+Rebuilt Release, `LltUnrealShim.dll` 225 KB, zero warnings in `UnrealShim.cpp`. The capture for RX-12 is still owed: the
+run that crashed carried 1,218 raw events, 6 ticks, and the dialogue it did catch (`LabelBox/SubtitleLabel`, the speaker
+plate `LabelBox/SpeakerNameLabel`) proves the read is the game's Japanese line, not a placeholder.
+
+### First measured transcript: the gate fails, on two named defects (2026-11-20, M-B)
+
+Capture: Last Train Home, one cutscene and the argument that follows it, the fixed shim — **13,851 raw events in 1,074
+tick(s)**. Labels: **32 captions and 19 name plates**, keyed on `seq` only. Both files stay in `%USERPROFILE%\Documents`
+(`llt-unreal-shim.20261120-dialogue.jsonl` and its `.labels.txt`); no game text enters git.
+
+| number | value |
+|---|---|
+| recall | **14 of 32 captions kept — 43.8 %** |
+| precision | **14 of 72 `LINE` verdicts correct — 19.4 %** |
+| leakage | 92 verdicts for 13,800 unlabelled events — 0.7 % |
+| pairing | 72 of 72 `LINE`s carry a speaker — 100 % |
+| dropped | 3 of 13,851 tuples — 0.02 %, all host debug widgets |
+
+The gate needs recall above 95 % and leakage below 2 %. Recall misses by 51 points. Nothing else is dropped — the
+classifier keeps every other tuple as `Text`, which is why UI text reaches `LINE` — so the two causes are the whole story.
+
+**1. The name plate is re-set with every caption, so rung 3 swallows the caption.** At tick 1544 the caption `seq 13181`
+arrives in the same tick as `SpeakerNameLabel = ガズディーク少佐`. Rung 3 sees one short and one long item, stores the
+speaker, and emits the caption as `Text`. A caption only becomes `LINE` when the plate did **not** change in that tick, and
+this game changes it for every line:
+
+```
+TEXT #13181 LabelBox/SubtitleLabel クソッ、ぶつける気か。総員！ 気を引き締めろ！
+LINE #13238 LabelBox/SubtitleLabel 武器を捨てればシベリアを無事に通過できるだろう。
+```
+
+**2. `LooksLikeSpeaker` is a Latin-script test.** It allows at most four words and 40 bytes, and it rejects `.`, `!`, `?`.
+Japanese has no spaces, so a caption is always one "word", and `。` and `？` are not in the reject list. A short line is
+therefore a name plate, and 40 bytes is only 13 Japanese characters:
+
+```
+TEXT #13227 LabelBox/SubtitleLabel 将軍モロゾフ…
+TEXT #13231 LabelBox/SubtitleLabel この薄汚い卑怯者が。
+TEXT #13233 LabelBox/SubtitleLabel なぜそう思う？
+TEXT #13828 LabelBox/SubtitleLabel 少佐は戦死しました。
+TEXT #13832 LabelBox/SubtitleLabel 内戦になる…
+LINE #13829 LabelBox/SubtitleLabel あのモロゾフのクソ野郎のせいで。
+```
+
+The last pair is the rule in one place: the same speaker, consecutive ticks, and only the longer line survives.
+
+**Why leakage hides this.** 92 leaked verdicts over 13,800 unlabelled events is 0.7 %, under the 2 % line, while precision
+is 19.4 %: 58 of the 72 `LINE`s are UI text from panels whose short labels looked like name plates. A capture is mostly
+UI, so the gate as written can pass while the product is unusable. **Precision is the number that has to move.**
+
+**What this names for the next task:** pair a caption with a plate only when the caption is new; a plate that repeats must
+not consume the caption. And replace the word-count test with a script-aware one, where CJK text is measured in
+characters and `。！？` end a line. Neither change is made here: RX-12 measures, and a classifier change would invalidate
+the measurement it just took.
+
+### The Unity tap speaks the contract too (2026-11-20, M-B)
+
+The second engine could not be scored for a duller reason than the ladder: the tap wrote its own schema
+(`{"t","hook","type","path","text"}`), which `core/` cannot read. `TextPoller.cs` now writes `WIRE.md` §1 — `v`, `kind`,
+`seq`, `tick`, `t`, `engine`, `panel`, `widget`, `text` — and the old fields are gone rather than kept alongside, because a
+second schema in one file is what the contract forbids. `tick` is the poll pass: one counter per `Update` that fires, which
+is the only "same instant" a poller has.
+
+Verified on Rogue Trader (Mono, `<example game folder> 40,000 Rogue Trader`, `WH40KRT.exe`), injected into the running game
+with `llt-inject.exe WH40KRT ..\out\LltTap.Native.dll`: 40 tuples in 12 s, in the contract shape, e.g.
+
+```
+{"v":1,"kind":"raw","seq":3,"tick":1,"t":1795137333824,"engine":"unity.mono","panel":"…/Content","widget":"GreenLabelText","text":"Saving game is impossible%"}
+```
+
+`panel` is the parent path and `widget` the leaf name, split at the last `/` — the same division the Unreal shim reports.
+The slice also replays through `core/`: 39 tuples in 3 ticks, 0 ignored, 0 verdicts — menu text stays `Text`, which is
+correct, and the point is that the contract is read and not merely written.
+
+**Still owed:** a Rogue Trader dialogue capture and its labels, so the second engine gets the same four numbers.
+
+### First measured Unity transcript: the taps disagree about `panel` (2026-11-20, M-B)
+
+Capture: Rogue Trader (Mono), a prologue book event, read by the aligned tap — **1,047 raw tuples in 141 tick(s)**.
+Labels: **28 captions, 1 name plate** (`SpeakerName`, `seq 965`). The cues are `<i>`-wrapped narrative with
+`Encyclopedia:` links; the answers are their own panel.
+
+| number | value |
+|---|---|
+| recall | 0 of 28 captions — **0 %** |
+| precision | 0 of 0 `LINE` verdicts |
+| leakage | 1 of 1,018 — 0.1 % |
+| pairing | 0 of 0 |
+
+That is not the classifier failing on text. **No panel ever held both a short name and a long line**, so neither rung 3 nor
+rung 4 could fire. The tap reports `panel` as the widget's immediate parent transform, and Rogue Trader puts the cue
+(`…/CuePlace/SurfaceDialogCueView`) and the speaker name (`…/SurfaceDialogPCView(Clone)/LeftSide`) in different branches.
+
+The experiment that proves it: rewrite the capture so everything under `SurfaceDialogPCView(Clone)` reports that root as
+its panel, then score the same labels again.
+
+| number | immediate parent | dialog root |
+|---|---|---|
+| recall | 0 of 28 — 0 % | **15 of 28 — 53.6 %** |
+| precision | 0 of 0 | 15 of 73 — 20.5 % |
+| leakage | 1 of 1,018 — 0.1 % | 59 of 1,018 — 5.8 % |
+| pairing | 0 of 0 | 73 of 73 — 100 % |
+
+So the Unity half's first defect is **panel granularity**: `WIRE.md` calls `panel` "the containing panel's identity", and
+both conventions satisfy that sentence while only one lets the ladder pair a caption with its speaker. Which ancestor to
+report is a contract decision, so it is not made here.
+
+Both engines now fail RX-12's gate for a reason that is written down: the Unreal shim reads the right text and reports the
+right panel, and the ladder mis-pairs Japanese; the Unity tap reads the right text and reports too small a panel. Neither is
+the translation pipeline; both are the classifier's assumptions about what a tap gives it.
+
+## RX-14 · One adapter contract, and the probe that corrected it (2026-11-19, M-B)
+
+`core/TapAdapter.h` answers one question — *which tap claims this process?* — and `core/AdapterProbe.cpp` is the only
+file in `core/` that talks to Windows, built as its own exe so the contract stays dependency-free. Read-only: a
+`PROCESS_QUERY_LIMITED_INFORMATION` handle, a module snapshot, a folder listing and the exe's version resource. Nothing
+is injected, nothing is written into another process.
+
+Three adapters, one per family the branch has a tap for. The binaries they name are read off this branch, and a test
+fails if a rename breaks that:
+
+| `id` | attaches | understands |
+|---|---|---|
+| `unity.mono` | `loader/out/LltTap.Native.dll` → `LltTap.Managed.dll` in the game's own Mono | any Unity Mono |
+| `unity.il2cpp` | `loader/out/LltTap.Il2Cpp.dll`, native setters | any Unity IL2CPP |
+| `unreal` | `shim-unreal/out/LltUnrealShim.dll` | **4.27 Shipping only**; UE5 refused until RX-15 |
+
+```
+powershell -File core\build.ps1
+  36 checks, 0 failure(s)      (RX-10's ladder)
+  96 checks, 0 failure(s)      (RX-14)
+```
+
+### The three installed games, and a non-game
+
+```
+adapterprobe.exe -path "...\Warhammer 40,000 Rogue Trader\WH40KRT.exe"
+diag adapter: unity.mono claims WH40KRT.exe in <example game folder> 40,000 Rogue Trader; attach
+loader/out/LltTap.Native.dll (...); trusts Unity Mono, verified on Rogue Trader 6000.0.64 (RX-2, RX-5); saw: ...
+MonoBleedingEdge\: yes, Managed\: yes, GameAssembly.dll: no, -Shipping.exe: no, Engine\: no,
+engine version: 6000.0.64.24759 (major 6000)
+
+adapterprobe.exe -path "<example game folder>\SlimeRancher2.exe"
+diag adapter: unity.il2cpp claims SlimeRancher2.exe ...; saw: ... GameAssembly.dll: yes ... (major 6000)
+
+adapterprobe.exe -path "...\LastTrainHome\Train\Binaries\Win64\Train-Win64-Shipping.exe"
+diag adapter: unreal claims Train-Win64-Shipping.exe in D:\SteamLibrary\...\LastTrainHome; ... trusts Unreal 4.27
+Shipping only; a UE5 build is refused until RX-15; saw: ... -Shipping.exe: yes, Engine\: yes,
+engine version: 4.27.2.0 (major 4)
+adapterprobe: the exe is not at the root it was judged by (...\LastTrainHome)
+
+adapterprobe.exe powershell          (and notepad.exe)
+diag adapter: no adapter claims powershell.exe; looked for unity.mono (MonoBleedingEdge\ + Managed\, and no
+GameAssembly.dll), unity.il2cpp (GameAssembly.dll), unreal (a *-Shipping.exe with an Engine\ folder); saw: ...
+```
+
+One line each, and the refusals name all three rules and every marker, which is the acceptance criterion: a refusal
+nobody can act on is a refusal that gets reported as a crash.
+
+### Two things the real installs changed, and both were wrong in the first version
+
+1. **A Unreal Shipping exe is not beside its `Engine\` folder.** Last Train Home's *launcher* is `Train.exe` at the root;
+   the game is `Train\Binaries\Win64\Train-Win64-Shipping.exe`, so the `Engine\` folder the rule needs is **three levels
+   above** the executable. A probe that judged from the exe's own folder would refuse every standard Unreal game — and
+   the fixture I wrote first (`Engine\Binaries\Win64\` inside the file list) hid it, because any-segment matching found
+   `Engine` anyway. The probe now walks up to the highest ancestor that still looks like a project root, and prints when
+   the exe is not at the root it judged by.
+2. **A marker list has to be built from markers.** The first version listed every file two levels down. On Rogue Trader
+   that was **10,288 paths** — `Bundles\` alone contributes thousands of `.unit` files — so a 400-entry cap cut the list
+   off before `WH40KRT_Data\`, `Managed\` came back missing, and **a Mono game this tool has run for weeks was refused.**
+   The list is now directories plus the two named marker files, and the probe prints a line if it ever hits its cap,
+   because a verdict reached on a truncated list is not a verdict.
+
+Both are now rules in `WIRE.md` §6 rather than notes here.
+
+### What this does not prove
+
+Nothing was injected, so the attach half on a live game is still unverified, and a Unity 6 IL2CPP **dialogue** scene is
+still uncaptured — RX-4 saw Slime Rancher 2's menu only.
+
+**The detect half is now verified on live processes** (owner's run, 2026-11-19): `adapterprobe.exe 34288` claimed the
+running `Train-Win64-Shipping.exe` (180 modules, 12 paths), `adapterprobe.exe 33068` claimed the running
+`SlimeRancher2.exe`, and `adapterprobe.exe 3804` — the **launcher** `Train.exe` beside the same `Engine\` folder — was
+refused. That last one is the reason the Unreal rule needs both clauses: `Engine\: yes` on its own claimed nothing.
+
+**A hazard the same output exposes, for RX-11 M9:** `UE4SS.dll` is **loaded inside the running game**
+(`Train\Binaries\Win64\dwmapi.dll` proxy + `ue4ss\UE4SS.dll`). Our shim and UE4SS would both be walking
+`GUObjectArray`, so an M9 capture taken now would measure the pair, not us. Disable UE4SS in that folder first, and
+record it in the section.
+
+**And a correction to what was assumed on the way in:** Slime Rancher 2 is **not** a UE5 game (that was the owner's first
+reading, 2026-11-19). It is Unity **6000.0.73** IL2CPP with no anti-cheat, and it is the very game RX-4 used on
+2026-11-03 — so nothing needed re-approving, and RX-15 still has no UE5 title: `Still Wakes the Deep` is in the Steam
+library as an empty folder.
+
+## RX-11 M10c · The tap now reads the game's own language (2026-11-20, M-B)
+
+Reading a string out of the `FText` was the wrong question. **`FText` resolves its text through `ITextData`**, and
+`ITextData::GetDisplayString` is the virtual the widget itself calls when it draws — so the shim asks the engine instead
+of reading one of the strings the engine keeps.
+
+The numbers came from UE4SS's own tree on this disk (`<UE4SS checkout>`), the same source `ObjectLayout.h` already
+used for the M2 offsets — no game launch and no layout dump needed:
+
+```
+generated_include\FunctionBodies\4_27_VTableOffsets_ITextData_FunctionBody.cpp
+    "__vecDelDtor" 0x00   "OwnsLocalizedString" 0x08   "GetDisplayString" 0x10   "GetLocalizedString" ...
+include\Unreal\ITextData.hpp
+    auto GetDisplayString() const -> const FString&;
+```
+
+So: **vtable slot 2**, `rcx` = the `ITextData`, `rax` = the address of an `FString`. Three guards before the call, since a
+wrong slot would take the player's game down rather than refuse — the vtable must be inside the image, the slot entry must
+be inside the image, and the call is SEH-guarded in its own trivial function (`C2712` forbids `__try` in a scope holding
+`std::string` temporaries).
+
+**Measured, same save-screen capture that produced `0 CJK in 764` the day before:**
+
+| | before (M10b) | after (M10c) |
+|---|---|---|
+| raw events | 764 | **832**, 6 ticks |
+| events containing CJK | **0** | **66** |
+| the widget showing 第1章 | `"Primary title"` | Japanese, e.g. `百科事典`, `経過日数： `, `略歴`, `ミッション をロード` |
+| a full sentence | — | the game's Japanese analytics notice, verbatim |
+
+The three answers the shim logs to prove the path (`diag ftext [m10c]`) were `Retro Debug`, `Path:`, `FunctionName` — the
+game's own debug menu — which also shows the call is answering real widgets, not one lucky one.
+
+**Replay through `core/`: 832 raw events in 6 ticks, 0 ignored, 0 LINE.** Zero is correct: this capture is a save/encyclopedia
+screen, and the ladder only promotes a panel to `LINE` once it has seen a second caption under the same speaker. The
+transcript still needs a capture of **dialogue**, which is the next run.
+
+**What is now unblocked:** RX-12's transcript scored against a hand-labelled capture. **What is still open:** RX-15 (UE5
+layouts — no UE5 title installed), RX-13 (pipe + process management), and the UE4-only version gate.
+
+## RX-11 M10 · Every widget watched, and the read is the placeholder text (2026-11-19, M-B)
+
+The filter fix changed the capture completely — and then answered the question the five-widget version could not.
+
+| | |
+|---|---|
+| watched widgets | 5 -> **every non-CDO text widget**, `kMaxWatched` 4096 |
+| wire, same scene | 5 events -> **764 events**, 120 KB, one tick |
+| UTF-8 | intact: `Jan Hugo Ronovský`, `Vojtěch Rücker`, `Jirí Bigas`, `Jan 'Turbo' Urban` |
+| CJK, Japanese main-menu screen | **0 of 764** |
+
+**The screen, screenshotted at the same moment:** 旅を続ける / 旅をロード / 新しい旅 / オプション / 百科事典 / ガイド /
+旅の概要 / クレジット, and the chapter card 第1章 遥かなる故郷.
+
+**What the wire says the same widgets hold:**
+
+```
+VerticalBox_32/AshTextBlock_PrimaryTitle = "Primary title"
+VerticalBox_32/AshTextBlock_SideTitle    = "Side title"
+VerticalBox_0/AshTextTitle               = "Item Name"
+HorizontalBox_0/TitleLabel               = "Header Header Header Header Header…"
+Overlay_2/AshTextBlock_revision          = "1.0.0.32413"      <- not localized, and read correctly
+```
+
+So the tap reads the **designer's placeholder / source string, not what the game draws.** The chapter card is 第1章
+遥かなる故郷 on screen and `"Primary title"` / `"Side title"` on the wire, from the same panel paths. Nothing is
+misclassified and nothing is filtered: the FText we read is simply not the runtime display string.
+
+**Why `not an FString shape` is not the whole story:** only 13 reads in that session were refused, against 806 that
+returned text, so the readers are not choking — they are successfully reading a string that is not the one on screen.
+
+**M10's second half is therefore required, not optional:** resolve the text through the engine —
+`UKismetTextLibrary::Conv_TextToString` (or `FText::ToString`) called via `ProcessEvent`, the way UE4SS's text binding
+does — instead of reading the history object's `FString`. Until that lands, **RX-12 cannot be scored**: measuring
+precision and recall on placeholders would measure the shim, not the game.
+
+**Also measured, and it is a real defect of its own:** the tick log stops around 20:00:27 in one session while the game
+ran until 20:04:40 — the shim goes quiet when the window is unfocused, which is almost certainly the game throttling its
+message pump. A tap that stops watching while the player alt-tabs is not usable; confirm it on the next run.
+
+**The restart lesson, for whoever runs the next capture:** the credits card plays on every launch, and it is a static
+screen (765 events, one tick, then silence). Inject **after** the Japanese UI is up — the first scan after injection reads
+everything on screen — instead of at launch.
+
+
+## RX-11 M10b · Where the displayed string is: nowhere in the object (2026-11-20, M-B)
+
+The layout dump ran on the Japanese main menu. For each widget it printed the three `FText` words and then every 8-byte
+offset inside the two pointees that validates as an `FString`:
+
+```
+AshTextBlock_PrimaryTitle  FText at 0x22BBAFC1128  words 0000022BA5C83AB0 000002BBCD4EEC0 0000000000000002
+  word 0 -> 0x22BA5C83AB0
+    +0x28 = "Primary title"        <- what the wire carries
+    +0x38 = "Primary title"
+  word 1 -> 0x22BBCD4EEC0
+    (no FString anywhere in the first 0x80 bytes)
+
+AshTextBlock_SideTitle     +0x28 = "Side title"   +0x38 = "Side title"   word 1: none
+AshTextTitle               +0x28 = "Item Name"    +0x38 = "Item Name"    word 1: none
+LabelBox/SubtitleLabel     +0x28 = "One morning, when Gregor Samsa …"    word 1: none
+```
+
+On screen those are 第1章 / 遥かなる故郷 / a Japanese item card. So:
+
+- The **display string is not in the `FText` object at all** — not at another offset, not in the second word (which is the
+  shared-reference control block, holding no strings).
+- Two identical strings at `+0x28` and `+0x38` is the shape of a **string-table entry**: key and source, and this game
+  uses its English text as the key.
+- The culture-resolved text therefore lives in the engine's localization manager, and the only honest way to it is to ask
+  the engine.
+
+**M10's second half is confirmed as an engine call, with a caveat paid for by the rest of this repository:** it needs
+`UObject::ProcessEvent`'s vtable index and `UFunction`'s parameter offsets **for 4.27 Shipping**, and those are exactly
+the kind of number this file refuses to guess. `ObjectLayout.h` got its offsets from UE4SS's own reflection dump; the next
+step is the same source — UE4SS can write a `MemberVariableLayout.ini` — and not a wiki or a hunch.
+
+### And a negative result that saves the other half of the work
+
+**The message pump does not stall.** With the heartbeat at 600 ticks the session shows **114 heartbeats and 164 scans**
+while the owner sat in the menu and alt-tabbed. The four-minute silence that looked like a stalled hook was the game being
+paused or closed. So **"decouple the scan from `PeekMessageW`" is not needed**, and the tick-based design stays.
+
+
+## RX-11 M9 · The first capture: the wire works, and the shim was classifying (2026-11-19, M-B)
+
+Owner played Last Train Home with the game set to **Japanese**. Three shim attachments (pids 41968, 29480 and two
+others across the day), UE4SS disabled (`dwmapi.dll` -> `dwmapi.dll.off`) so the numbers are ours alone.
+
+**What passed, on every attach:** M0 image size matches, M2 array accepted at the documented RVA `0x5F9C9B0`
+(20,094 then 25,525 objects, `score=6/6`), M3 UClass count **3,882 = the independent tool's 3,882**, M4 `"Class"`
+predicted and matched, M5 `TextBlock` + `RichTextBlock` found in `/Script/UMG`. Live scans grew from **847 to 1,262
+text widgets** as scenes loaded, first scan cost 110 ms of game-thread time, later scans 0-16 ms.
+
+**What the wire carried:** 5 raw events, correct `WIRE.md` §1 shape, one tick:
+
+```json
+{"v":1,"kind":"raw","seq":2,"tick":3,"t":9829,"engine":"unreal","panel":"LabelBox","widget":"SubtitleLabel",
+ "text":"One morning, when Gregor Samsa woke from troubled dreams, he found himself transformed ..."}
+```
+
+Replayed through `core/`: 5 raw in 1 tick, **0 LINE** — correct, because rung 4 needs a second caption under the same
+speaker and the screen never changed.
+
+### The finding, corrected the same hour: the shim was watching five widgets
+
+The first reading of this section said the tap "reads the source string, not the display string". **That was too strong,
+and the code says so.** `IsTextWidgetNameInteresting` admitted a widget only if its name contains `subtitle` or
+`speaker` — five widgets in a 862-widget scan. So the shim had never even *read* the encyclopedia, the menus, the HUD or
+anything else that was Japanese on that screen, and "no CJK in 5,650 lines" is explained by the filter alone.
+
+Two separate things were being conflated:
+
+1. **The filter is a contract violation** and it is fixed: WIRE.md §1 says the shim emits every visible text and
+   **classifies nothing** — "classify nothing" is the rule the whole split depends on, and a name test for
+   `subtitle`/`speaker` is a classifier. `kMaxWatched` is now 4096, every non-CDO text widget is watched, and the name
+   test survives only as a "print this widget's panel chain" switch for reading M7 by eye.
+2. **Whether `FText` reads the display string or the source string is now an open question**, not a conclusion. The five
+   widgets we did read held English (`One morning, when Gregor Samsa woke…` is the menu's decorative quote), but they were
+   read at t=9.8 s, before the Japanese fonts loaded at t≈+21 s, so they are not evidence either way.
+
+The next capture decides it, and it is one restart away: with every widget watched, a Japanese screen either puts CJK on
+the wire — and the read is fine, M10 is done — or it does not, and the text has to be resolved through the engine
+(`UKismetTextLibrary::Conv_TextToString` / `FText::ToString` via `ProcessEvent`) as M10's second half.
+
+**One trap for whoever reads the log next:** `2` appears as the third `FText` word on localized widgets, and most widgets
+report `not an FString shape` — the shape check is doing its job. Neither is a defect by itself.
+
+**And a stale note in `inject.ps1`:** it still prints "widget scans ... capped at 60". There is no cap any more
+(`UnrealShim.cpp` says so, and says why: the first wire replay had 5 events and no LINE because the scan loop had retired
+before the dialogue began).
+
+| evidence | says |
+|---|---|
+| `Train\Saved\Config\WindowsNoEditor\Game.ini` | `[/Script/Train.GameLanguageSettings] TextLanguage=ja` |
+| `Train.log`, 19:39:15 | `Culture for localization was changed` |
+| `Train.log`, 19:39:33 | `NotoSerifJapanese-Bold.ufont` and `-Regular` loaded lazily — the UI now needs Japanese glyphs |
+| a screenshot of the running window at 19:40 | 百科事典 / 列車 / 車両 / 兵士 / ロール / 特性 / 武器 / 史実 and a Japanese 工作車 description |
+| the shim log, all sessions | **zero** CJK characters in 5,650 lines |
+| last live scan after the switch | `AshTextBlock_Text = "Soldiers outside the Exit Area will be lost."`, `AshTextBlock_Name = "Text Block"` |
+
+**What the table does and does not prove.** It proves the game was Japanese and that the shim's log carried no Japanese.
+It does **not** prove the read is wrong: the shim only ever *read* the five widgets whose names contain `subtitle` or
+`speaker` (see the corrected finding below), so every Japanese string on that screen belonged to a widget it never looked
+at. The `FText` source-vs-display question stays open until a capture watches everything.
+
+**What M10 is, therefore, in two halves:** (1) watch every text widget, because the name filter was the shim
+classifying — done, built, waiting on a restart; (2) if the wire still carries no Japanese with everything watched,
+resolve the text through the engine (`UKismetTextLibrary::Conv_TextToString` / `FText::ToString` via `ProcessEvent`)
+instead of by reading the history object's `FString`.
+
+
+
+
+
+
+## RX-13 · A pipe, and a driver (2026-11-20, M-B)
+
+RX-12 left the tool with two sinks that were files, and a session that ended when the game restarted without telling
+anyone. RX-13 moves delivery onto WIRE.md section 7's named pipe and adds the process half the tool never had.
+
+| piece | file | what it does |
+|---|---|---|
+| transport contract | `WIRE.md` section 7 | pipe name, which end is the server, framing, the never-block rule, reconnect, tick release |
+| the tap's end | `core/WirePipe.h` | header-only overlapped client; a write that would wait is cancelled, dropped and counted |
+| the receiver and driver | `core/TapDriverHost.cpp` | owns `\\.\pipe\llt-game-tap`, classifies by tick, finds the game, attaches, re-attaches |
+| the decisions | `core/TapDriver.cpp` | `wait -> attach -> attached -> lost -> attach`, "already loaded", refusal, three failures then stop |
+| process evidence | `core/ProcessImageWin32.cpp` | the probe's Win32 half, moved so the probe and the driver cannot drift apart |
+| the wire reader | `core/WireJson.h` | the field extractor that used to exist twice, once |
+| Unity Mono tap | `loader/managed/Wire.cs`, `TextPoller.cs` | pipe when a receiver listens, capture file when it does not |
+| Unreal shim | `shim-unreal/UnrealShim.cpp` | the same rule, one line in `EmitRaw` |
+
+The rule both taps follow is one sentence: **the pipe is the sink while a receiver is listening, and the capture file is
+the sink while one is not.** The file is created in both cases, so a live session leaves an empty capture file rather
+than a missing one.
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File core\build.ps1
+  36 checks, 0 failure(s)      (RX-10's ladder)
+  96 checks, 0 failure(s)      (RX-14)
+  73 checks, 0 failure(s)      (RX-13's attach plan)
+```
+
+### The same capture, through the pipe and through the file
+
+`tapdriver.exe --replay` feeds a capture file through `WirePipe.h` -- the sink the shims use -- into the same receiver.
+That is the whole acceptance: if the verdicts differ, the transport loses or reorders events.
+
+```
+tapdriver.exe --replay "%USERPROFILE%\Documents\llt-unreal-shim.20261120-dialogue.jsonl"
+diag driver: 13851 line(s) written to \\.\pipe\llt-game-tap, 16 resent after a full pipe
+replayed 13851 line(s): 13851 raw event(s) in 1074 tick(s), 0 ignored, 72 LINE verdict(s)
+```
+
+| capture | engine | events | ticks | LINE | file vs pipe | time |
+|---|---|---|---|---|---|---|
+| `llt-unreal-shim.20261120-dialogue` | unreal | 13,851 | 1,074 | 72 | **identical**, 13,927 verdict lines each | 2.8 s |
+| `llt-tap.20261120-dialogue` | unity.mono | 1,047 | 141 | 0 | **identical**, 1,077 verdict lines each | 0.4 s |
+
+`Compare-Object` over the two streams prints nothing. The counts match `wirereplay.exe` event for event, which is also the
+regression check for moving the JSON reader into `WireJson.h`.
+
+**The 16 resends are the contract doing its job.** A file replays far faster than a game emits, the sink refuses to block
+the caller, and a write that finds the pipe full is cancelled. The harness sends the cancelled line again; a game never
+needs that loop, because a scan emits one tick and not two megabytes at once. A first attempt with a 64 KB buffer lost
+1,598 of 13,851 events to exactly this rule, which is why the buffer is now 1 MB and the harness paces itself.
+
+### Found after the tool, and refused with the evidence
+
+Two runs, neither needing a game. The driver starts first and waits; the process appears later.
+
+```
+tapdriver.exe notepad --poll 200
+diag driver: listening on \\.\pipe\llt-game-tap
+diag adapter: no adapter claims Notepad.exe; looked for unity.mono (MonoBleedingEdge\ + Managed\, and no
+GameAssembly.dll), unity.il2cpp (GameAssembly.dll), unreal (a *-Shipping.exe with an Engine\ folder); saw: exe
+Notepad.exe, MonoBleedingEdge\: no, Managed\: no, GameAssembly.dll: no, -Shipping.exe: no, Engine\: no,
+engine version: 11.2609.11.0 (major 11)
+```
+
+One line, once, over twenty polls. The second run used a stand-in copy of `timeout.exe` named
+`Train-Win64-Shipping.exe`, started **after** the driver:
+
+```
+diag adapter: no adapter claims Train-Win64-Shipping.exe; ... saw: exe Train-Win64-Shipping.exe,
+MonoBleedingEdge\: no, Managed\: no, GameAssembly.dll: no, -Shipping.exe: yes, Engine\: no,
+engine version 10.0.26100.1 (major 10)
+```
+
+So the wait works, the name rule fires, and the `Engine\` clause still holds on its own: two halves, and only both
+together claim a game.
+
+### The first live run: the driver looked for the shim in its own folder (2026-11-20, M-B)
+
+The owner ran `tapdriver.exe Train-Win64-Shipping` against the real game. Detection, the claim, the restart and the
+give-up all fired. Every attach failed:
+
+```
+diag driver: attaching D:\...\core\build\shim-unreal\out\LltUnrealShim.dll to pid 25920 (unreal)
+diag driver: attach failed: injector exit code 4
+...
+diag driver: the injector failed 3 time(s); not trying again until a different process answers
+```
+
+Two defects, both in the driver and neither in the shim:
+
+1. **The path.** `AdapterSpec::tapBinary` is written relative to `.` (`shim-unreal/out/LltUnrealShim.dll`),
+   and the driver resolved it against its own folder, `core\build`. Exit 4 is the injector's "dll not found". **Fixed:**
+   the tap binary is resolved from `..\..`, and a binary that is missing is now one refusal line naming the file and the
+   `build.ps1` beside it, instead of three injector failures that name neither.
+2. **The retry.** Three attempts 500 ms apart, then a permanent give-up on a process that was still starting. **Fixed:**
+   a failed attach waits four polls (about 2 s) before the next attempt, so the three attempts span roughly six seconds.
+   `kCooldownPolls` has its own test.
+
+Two additions that came out of the same run:
+
+- **`tapdriver.exe --check`** prints every binary the driver could attach, so "did I build the shim?" is one command:
+
+```
+unity.mono    ...\loader\out\LltTap.Native.dll          exists
+unity.il2cpp  ...\loader\out\LltTap.Il2Cpp.dll          exists
+unreal        ...\shim-unreal\out\LltUnrealShim.dll     exists
+injector      ...\loader\out\llt-inject.exe             exists
+```
+
+- **`--save <capture.jsonl>`** mirrors every raw line the receiver accepts. RX-13 made the pipe the live sink, so a tap
+  writes no capture file while a receiver listens; this is that file, written by the receiver, so RX-12's scorers still
+  get a live capture.
+
+**Verified after the fix:** `89 checks, 0 failure(s)`, `--check` green, and `--replay <capture> --save <copy>` reproduces
+the 13,851-line capture **line for line** while the verdict stream stays identical to `wirereplay.exe`. **The attach
+itself is still owed.** Next run:
+
+```
+tapdriver.exe Train-Win64-Shipping --save "%USERPROFILE%\Documents\llt-unreal-shim.live.jsonl"
+```
+
+One trap for that run, from RX-14's `-v` output: `UE4SS.dll` is loaded inside Last Train Home. Two systems walking
+`GUObjectArray` is not a fair measurement of our shim, so disable UE4SS in that folder before a capture that will be
+scored.
+
+### Live, through the pipe (2026-11-20, M-B)
+
+The owner re-ran with the fixed driver. **Attach works end to end**: the shim loaded, found `\\.\pipe\llt-game-tap`, and
+the receiver classified what it sent -- **612 verdicts in one session**.
+
+| verdict | count |
+|---|---|
+| TEXT | 610 |
+| SPEAKER | 2 |
+| LINE / DIALOGUE | 0 |
+
+No `LINE`, and that is correct: the session was gameplay and HUD (`Overlay_0/AshText_HourlyChange`,
+`Overlay_59/AshTextBlock_ContentText Item Name`, temperature, ammo), not dialogue. The two `SPEAKER` verdicts were
+Japanese text, which is RX-12's known `LooksLikeSpeaker` defect -- a short CJK line looks like a name plate -- and not a
+transport fault.
+
+**117 of the 612 were unattributable**, and the pipe is what made that visible:
+
+| case | count | now |
+|---|---|---|
+| `None/None`, with text read out of memory that was no longer a widget | 70 | **refused in the shim** and counted as `refused for no name` on the heartbeat: `None` is UE's empty `FName` and every dead object answers it, so two unrelated widgets would share one identity |
+| empty panel, named widget (`-/AshTextBlock_Name`) | 47 | **recorded, not fixed**: 681 events in the recorded dialogue capture have an empty panel too, so refusing them could cost captions. The ladder groups by panel, so an empty panel is one large bucket -- a question for RX-12's measurement, not a change to make from a HUD session |
+
+**And then the dialogue arrived.** The second run reached the intro, and the pipe carried it:
+
+```
+DIALOGUE #0 LabelBox/-
+LINE #805 LabelBox/SubtitleLabel ヨーロッパの中心に生まれた新共和国へ…
+LINE #806 LabelBox/SubtitleLabel しかし、激化する内戦が西への直接の道を塞いでいるため、我々は足止めされている…
+```
+
+Six captions and one `DIALOGUE` marker per session, read by `wirereplay.exe` from the file the receiver saved. The
+console showed them as `Ï€Ã¢Â¿…`; that is the console code page, and the file is correct UTF-8 -- the same trap the
+endpoint learned in phase 1. **This is the first transcript the tap produced through the pipe.**
+
+**The restart is in the same capture**, which is how re-attach stopped being owed: the saved file has **1,648 events with
+a `seq` reset at event 824**, so a second tap connected after the game restarted and the receiver kept listening. Two
+sessions of 824 events each, and both replay to the same opening: 709 `TEXT`, 106 `SPEAKER`, 6 `LINE`, 1 `DIALOGUE`.
+
+Two defects came out of that evidence:
+
+1. **One capture file held two sessions**, and `wirereplay.exe` groups by `tick`, so the two sessions merged and every
+   verdict appeared twice (2,964 verdict lines from 1,648 events). **Fixed:** `--save` writes one file per session (the
+   path given, then numbered siblings), and the receiver resets the classifier on every new connection, because a
+   restarted game has none of the old panel state.
+2. **106 `SPEAKER` verdicts against 6 captions.** They are the credits: `Martin`, `Jan`, `Roman`, `Tomáš` -- short,
+   unpunctuated, and exactly what `LooksLikeSpeaker` is built to admit. That is RX-12's precision defect, seen live
+   instead of in a file, and it is the number that has to move.
+
+### What this does not prove
+
+- **A scored transcript.** The pipe produced captions; nothing has labelled them yet, so RX-12's four numbers through the
+  live path are still owed. `--save` is now where they will come from.
+- **Slime Rancher 2 (IL2CPP)** speaks the contract now (see the section below), but no dialogue scene has been captured
+  through it: RX-4 saw its menu only, so the setter hooks are proved and the transcript is not.
+
+## RX-16 · What "universal" can honestly mean (2026-11-20, M-B) — memo, no code
+
+The memo is [NOTES-UNIVERSAL.md](./NOTES-UNIVERSAL.md). It answers the owner's scope line of 2026-11-05 -- *"any game that
+is not unity or unreal, OCR the default and last effort"* -- with the numbers this branch already owns.
+
+**Verdict.** Only OCR reaches every engine. The two tap routes reach named populations, and neither may be sold as "any
+engine".
+
+| route | reaches | measured anchor |
+|---|---|---|
+| an adapter per engine | engines somebody has reverse-engineered, exactly | Unreal took **M0-M10c and 2 defects** for 4.27 only; Unity Mono took the planned **two days**; Control gave injection + "plain UTF-8 in the heap" and then stopped |
+| UI Automation / our OCR | any app's audio (Live Captions); games that publish subtitles; and every visible pixel | OCR **29-64 ms** a stage warm, 180 ms cold, ≤ 65 ms for a variant sweep; UIA on a big tree **6.5 s** a walk and **no push** |
+| a shared text-API hook (GDI) | engines that draw whole sentences through GDI: most visual novels, older RPGs | the MinHook spike logged `TextOutW`, `ExtTextOutW`, `DrawTextW` and `TextOutA` on a self-test target -- and **zero** on Unity or Unreal |
+
+**Recommendation, in the order it matters.**
+
+1. Claim the three adapters that exist. A refusal with evidence is the correct answer to every other engine.
+2. "Everything else" is OCR, not a fourth adapter and not a promise.
+3. Route (c) stays evidence, not a feature. Spend a day on it only for a **named** GDI title the owner plays.
+4. A custom-engine tap is a per-title project whose first deliverable is the text watch Control's note never ran.
+5. RX-17's third Source entry names its families, and the adapter table decides whether it is enabled.
+6. If more reach is wanted, the honest channel is audio (Live Captions over UIA, or our own loopback ASR), not more
+   injection: it is the only channel that is generic across custom engines, at the price of ASR wording and 1-2 s.
+
+**What the memo does not claim.** No custom-engine game was probed end to end; DirectWrite was not measured; the
+game-accessibility UIA probe was never run against a game; OCR quality on game text is unquantified because RX-8 has not
+run. So "any engine" remains unproven.
+## RX-12 · The two named defects, fixed and re-measured (2026-11-20, M-B)
+
+The first Japanese measurement named both causes and left them alone on purpose, because a classifier change would
+invalidate the numbers it had just taken. The numbers are taken now, twice -- from the file and live through the pipe --
+so the fixes go in and the same capture is scored again.
+
+| number | before | after |
+|---|---|---|
+| recall | 14 of 32 -- 43.8 % | **29 of 32 -- 90.6 %** |
+| precision | 14 of 72 -- 19.4 % | **29 of 67 -- 43.3 %** |
+| leakage | 92 of 13,800 -- 0.7 % | 52 of 13,800 -- 0.4 % |
+| pairing | 72 of 72 -- 100 % | 67 of 67 -- 100 % |
+
+Three changes in `core/Classify.cpp`, each a rule rather than a constant:
+
+1. **`LooksLikeSpeaker` reads codepoints, not bytes.** A UTF-8 ellipsis is three bytes and a byte scan cannot see it as
+   one character, which is why `Yes it is…` was a name plate for three weeks. The test now decodes the sequence and
+   rejects the terminators these scripts actually use: `。 、 ！ ？ ： ； …`. A CJK name plate is measured in characters
+   (twelve at most, against a limit of 40 bytes), because `アンナ` is one "word" and three characters.
+2. **A plate that repeats the panel's current speaker is not a new pair.** Last Train Home re-sets the name beside every
+   caption; read as a pair, the panel never confirmed and no caption was ever a `LINE`. Read as a repeat, the caption
+   under an unchanged speaker is rung 4's own signal.
+3. **The panel remembers the widget that carried its first caption**, and only that widget produces `LINE`s afterwards.
+   A UI panel is confirmed by accident more often than a subtitle panel is: this alone took precision from 19.4 % to
+   43.3 % and halved the leaked verdicts.
+
+**What still misses, named rather than fixed.** The three lost captions are `#603`, `#13179` and `#13181`. The first is
+the caption that was on screen when the shim attached -- a first sighting is a pair, and a pair cannot also be a
+confirmation. The other two are the opening of the box: a lone caption before any plate, then the first plate+caption
+pair. A panel only proves itself dialogue on its second caption, so the opening line of a box is structurally lost. Two
+ways out exist and both cost something: a **retroactive** verdict once the panel confirms (a `line` emitted for an older
+`seq`, which reorders the app's stream), or emitting the first pair's caption as a `LINE` on trust (which is exactly the
+guess the ladder exists to avoid -- every credits row would become a translated line). **Neither is taken here.**
+
+**The 38 false `LINE`s that remain** are panels confirmed by accident: `VerticalBox_0/AshTextBlock_29`,
+`VerticalBox_274/UnabletoDeployText`, `/AshTextBlock_Name` and their neighbours -- a title/value row, then another value
+tick, which is rung 4's shape without a dialogue box behind it. The gate is recall above 95 % and leakage below 2 %:
+**leakage passes (0.4 %), recall does not (90.6 %)**, and the residual is the opening line of every box.
+
+The Unity capture is unchanged by all of this -- 1,046 `TEXT`, 1 `SPEAKER`, **0 `LINE`** -- because its defect is the
+tap's panel granularity, which is a contract decision and not the classifier's. `59 checks, 0 failure(s)`.
+### The first live session after the fix (2026-11-20, M-B)
+
+Same intro, played twice through the rebuilt driver -- three `--save` files, one per session, which is the fix working.
+Each session replays from its own file: **846 events in 12 ticks, 11 `LINE`, 95 `SPEAKER`**.
+
+| | |
+|---|---|
+| the six intro captions | `LINE #805` .. `#810`, `LabelBox/SubtitleLabel`, Japanese, consecutive -- the transcript the product wants |
+| five `LINE`s that are not captions | `#838` .. `#846`, `HorizontalBox_0/AshTextBlock_Description` -- the train-car panel, open during the intro: each carriage's paragraph description, under a repeating carriage title |
+| 95 `SPEAKER` | credits and title/value rows (`Title_2DArt/Label_2DArt 2D Art`, `Save Type`) |
+| `None/None` events | **0**, and the shim says why: `47 refused for no name` on the heartbeat |
+| empty panels | **0** |
+
+So the shim guard works (`47` refused, none on the wire), the per-session files work, and the ladder finds the captions.
+**The 5 false `LINE`s are the honest limit of what the wire can say:** a title that repeats and a paragraph that changes
+is a dialogue box, a credit row, a save row and a train-car description all at once -- `WIRE.md` §4 says exactly that.
+The panel identity is what differs in the game (`HorizontalBox_0` is not `LabelBox`), and nothing in the tuple says so
+without a per-game rule.
+
+**Same numbers, no labels yet.** Scoring this session needs a labels file: `line 805` .. `line 810`, and the five
+descriptions left unlabelled would show as precision loss. That is the next measurement, and it is the owner's
+judgement, not the tool's.
+## RX-12 · The IL2CPP tap speaks the contract too (2026-11-20, M-B)
+
+The second Unity tap was the last one writing its own schema (`t/hook/type/path/text`), which `core/` cannot read: a
+`unity.il2cpp` attach produced a pipe with nothing usable on it. It now emits `WIRE.md` §1 and uses the same sink as the
+other two.
+
+| what | before | now |
+|---|---|---|
+| schema | `{"t","hook","type","path","text"}` | `{"v":1,"kind":"raw","seq","tick","t","engine":"unity.il2cpp","panel","widget","text"}` |
+| attribution | one `path` string | `panel` = parent path, `widget` = leaf name -- the division the Mono tap and the shim already use |
+| `tick` | none | a **50 ms window** (`t / 50`): a push tap has no poll pass, and one frame's setter calls are microseconds apart |
+| sink | the capture file only | `\\.\pipe\llt-game-tap` while a receiver listens, `llt-tap-il2cpp.jsonl` otherwise (WIRE §7) |
+| dead widgets | emitted | refused and counted, like the Unreal shim: an object that answers no name has no identity |
+
+**Verified offline, through both paths.** A four-line capture in the tap's exact shape -- a plate and a caption 2 ms
+apart, a second caption 100 ms later, then a menu label:
+
+```
+wirereplay.exe                                  tapdriver.exe --replay --json
+TEXT    #2 /Canvas/DialogPanel/BodyLabel ...    {"kind":"text",   ...}
+SPEAKER #1 /Canvas/DialogPanel/SpeakerLabel     {"kind":"speaker","text":"Anna","seq":1}
+DIALOGUE -  /Canvas/DialogPanel                 {"kind":"dialogue","panel":"/Canvas/DialogPanel"}
+LINE    #3 /Canvas/DialogPanel/BodyLabel ...    {"kind":"line","speaker":"Anna","seq":3}
+TEXT    #4 /Canvas/Menu/OptionLabel Continue    {"kind":"text", ...}
+```
+
+The 50 ms window is what makes the first two a pair: they share a tick, so rung 3 sees a plate and a caption. The menu
+label stays `TEXT`, and the second caption is the `LINE` -- the ladder's behaviour with no change of its own.
+
+**Verified live on Slime Rancher 2, 2026-11-20 19:42 (M-B).** `tapdriver.exe SlimeRancher2 --save ...` attached the tap
+(`unity.il2cpp`, pid 15032), the game was closed and started again, and the driver re-attached to pid 37056 while the
+receiver kept listening. The saved session replays as **111 events in 10 ticks, 106 `TEXT`, 5 `SPEAKER`, 0 `LINE`** --
+the main menu and the options screen, which is the content, not a fault:
+
+```
+{"v":1,"kind":"raw","seq":1,"tick":453,"t":22672,"engine":"unity.il2cpp","panel":"/StartScreen Halftone/Warning/Message","widget":"EpilepsyWarning","text":"A very small percentage ..."}
+SPEAKER #22 .../OptionDetailsHeader Resolution
+SPEAKER #101 .../OptionDetailsHeader Language
+```
+
+The `tick` of the first event is `453` for `t = 22,672 ms`, which is the 50 ms window doing its arithmetic, and the long
+paths are split into `panel` and `widget` exactly as the Mono tap splits them. Five `SPEAKER`s are the options screen's
+title/value rows -- the shapes rung 3 is meant to find.
+
+**Still owed: one dialogue scene.** The setter path, the contract, the pipe and the re-attach are now all proved on a
+real IL2CPP game; what no run has seen is a caption. `LltTap.I2Cpp.dll` is **198.5 KB**, zero warnings in the tap;
+`WirePipe.h` was made C++14-compatible because the loader builds without a `/std:` flag and a shared header must not
+dictate a language version.
+## RX-12 · The Unity half, fixed without touching the contract (2026-11-20, M-B)
+
+Rogue Trader scored **0 of 28** captions because its cue and its speaker name live under different parents, so no panel
+ever held a plate and a caption together and rungs 3 and 4 could not fire. The fix the owner asked for ("we do not care
+about the speaker name, just what it actually said") turned out not to need a contract change at all.
+
+**The rule:** when a tick changes exactly one short text and one long text, the pair is unambiguous **whatever panels they
+sit in** -- so the long text's panel learns the speaker, and rung 4 confirms it on the next caption. It runs after the
+panel loop, so nothing is confirmed from a single sighting, and it is applied from the next tick onward.
+
+| capture | recall | precision | leakage | pairing |
+|---|---|---|---|---|
+| Rogue Trader, before | 0 of 28 -- 0 % | 0 of 0 | 0.1 % | -- |
+| **Rogue Trader, after** | **15 of 28 -- 53.6 %** | **15 of 16 -- 93.8 %** | **0.2 %** | **100 %** |
+| Last Train Home, before | 29 of 32 -- 90.6 % | 29 of 67 -- 43.3 % | 0.4 % | 100 % |
+| Last Train Home, after | 29 of 32 -- 90.6 % | 29 of 68 -- 42.6 % | 0.4 % | 100 % |
+
+So Unity games stop being unreadable, at a precision the Unreal side has never reached, and the Unreal transcript does not
+move. `65 checks, 0 failure(s)`.
+
+### The two fixes that were measured and rejected
+
+Both were tried before this rule, on the same captures, and both are recorded because the numbers are the reason.
+
+1. **"A widget that spoke twice is a caption widget."** It fixed Unity hard -- recall 96.4 % -- and wrecked Unreal:
+   precision **7.7 %** (402 `LINE`s, of which **186 came from one ammo counter**), leakage 2.8 %. A HUD value that changes
+   is not a caption, and Unreal's HUD has hundreds of them.
+2. **"Report the nearest ancestor that holds at least two text widgets."** Computed offline over the capture's own paths:
+   the cue's nearest such ancestor is `.../CuePlace`, the speaker's is `.../LeftSide`. They are still different panels, so
+   the pair still never forms. The dialogue root is a fact about the game's UI tree, not about text counts.
+
+### What still misses
+
+Thirteen of the 28 Rogue Trader captions: the answers and the narration lines that arrive **without a simultaneous
+plate**. One cross-panel pair per speaker block teaches the panel, and every caption after it is a `LINE`; the ones before
+it are the same opening-line limit that costs Unreal three captions. The gate is 95 % and neither engine is there, but the
+loss is now one named cause instead of two engines' worth of silence.
+
+## RX-15 M10a · UE 5.4 located: the version, the globals and the FText size come from the build itself (2026-12-06, M-A)
+
+The UE5 title RX-15 waited for is installed: `<game folder>` (Epic), with
+`Habitat\Binaries\Win64\Habitat-Win64-Shipping.exe` and `Engine\` at the root, and no anti-cheat in the install.
+The Shipping executable has **no version resource** and no `++UE5+Release-` marker in ASCII or in UTF-16, so
+`ProcessImageWin32::ProductVersion` answers empty and `TapAdapter` **refuses** the game. That is RX-15's rule working.
+
+**What ran.** Copied `dwmapi.dll` and `ue4ss\` from `the UE4SS 4.0.0 release` beside the shipping exe, started the
+game, and read `ue4ss\UE4SS.log`. UE4SS does its own pattern scan and prints what it found:
+
+```
+[PS] Found EngineVersion: 5.4
+[PS] Found BuildConfiguration: Shipping
+[PS] Found Stats: Off
+[PS] Found GUObjectArray: 0x7ff6c24cf6e0
+[PS] Found GMalloc: 0x7ff6c23e08c8
+[PS] Found FName::ToString: 0x7ff6b9d11160
+[PS] Found FName::FName(wchar_t*): 0x7ff6b9cf2970
+[PS] Found StaticConstructObject_Internal: 0x7ff6b9f0fc30
+[PS] Found FUObjectHashTables::Get(): 0x7ff6b9f19860
+[PS] Found GNatives: 0x7ff6c24ce180
+```
+
+Module base for that run was `0x7FF6B8B30000`, so the RVAs are:
+
+| global | RVA |
+| --- | --- |
+| `GUObjectArray` | `0x999F6E0` |
+| `GMalloc` | `0x98B08C8` |
+| `FName::ToString` | `0x11E1160` |
+| `FName::FName(wchar_t*)` | `0x11C2970` |
+| `StaticConstructObject_Internal` | `0x13DFC30` |
+| `FUObjectHashTables::Get()` | `0x13E9860` |
+| `GNatives` | `0x999E180` |
+
+The same run measured the reflection the shim needs for `FText`: **`FText size detected as 0x10 bytes`**,
+`FText Size: 0x10`, `FTextProperty` 0x10, plus `FArchiveState::ArIsError = 0x29` and
+`UWorld::bKismetScriptError = 0x13D`.
+
+**What failed, and it is not ours:** `ConsoleManagerSingleton` matched two addresses, so UE4SS's console enabler stopped.
+Its own message names the fix (`UE4SS_Signatures/ConsoleManager.lua`). Nothing else refused, and the engine reported no
+unsupported version.
+
+Evidence: `ue5/UE4SS-5.4-2026-12-06.txt` -- 133 of the run's 704 log lines, the scan and the reflection block.
+
+**What this does and does not give RX-15.** It gives the engine version as a fact instead of a guess, the two globals the
+shim walks (`GUObjectArray`, `FName::ToString`) and three more it needs (`StaticConstructObject_Internal`,
+`FUObjectHashTables::Get()`, `GNatives`). It does **not** give the widget layout: the `UWidget` / `UUserWidget` / slot
+offsets for 5.4 still have to be derived, and `shim-unreal` stays **4.27-only** until an entry exists in its version table
+and one real `LINE` comes out of a live dialogue capture. **Both landed on 2026-12-08: see M10g and M10i below.**
+
+## RX-15 M10b · The 5.4 class tree, dumped from the running game (2026-12-07, M-A)
+
+**How it was triggered.** UE4SS binds its UHT-header generator to **Ctrl+Num9** when `EnableDebugKeyBindings` is on, and
+that setting is not in the shipped `.ini`, so it was added by hand under `[General]` (`EnableDebugKeyBindings = 1`, the
+file's original kept as `UE4SS-settings.ini.bak`). Then the game was started, the window focused, and the key pressed with
+`keybd_event` -- no GUI console needed, which matters because `ConsoleManagerSingleton` never resolved on this build.
+
+**Result.** `ue4ss\UHTHeaderDump`: **23,090 files, 14.5 MB, 112.9 s** (`Generating UHT compatible headers took 112.856`
+in the log), covering **256 engine and plugin packages** -- `Engine`, `CoreUObject`, `Slate`, `SlateCore`, `UMG`,
+`CommonUI`, `GameplayAbilities` and the rest.
+
+**What the dump is.** UHT-compatible headers: the class tree with every `UPROPERTY` in declaration order, its type and its
+`BlueprintReadWrite` flags. It is the right shape for the widget walk -- `UMG\Public\Widget.h` gives `UWidget`'s fields
+(`Slot`, `ToolTipText`, `RenderTransform`, ...), `UserWidget.h` (19.8 KB) gives `UUserWidget`'s, `TextBlock.h` gives
+`UTextBlock::Text`. The six files the shim needs are kept in `ue5/UHT-5.4-UMG/`.
+
+**What the dump is not.** It carries **no offsets**: the generator writes declarations, not layouts, and the `FField` /
+`FProperty` / `FUObjectArray` / `UUserWidget` *structural* offsets are not in it (`CoreUObject\Public\Object.h` is a
+321-byte stub, because that dump only carries UCLASS/USTRUCT declarations). So this is the class tree, not the numbers.
+The numbers come from UE4SS's own `[ObjectDumper]` pass (`DumpOffsetsAndSizes = 1`), or from our probe deriving and
+validating them, which is the same thing `ObjectLayout.h` did for 4.27.
+
+**Trap for the next reader:** the generator writes **23,090 files into the game folder** and re-running it overwrites
+them. It is not a repo artefact; only the six headers above are copied in.
+
+## RX-15 M10c · The 5.4 offsets, and the five numbers that moved since 4.27 (2026-12-07, M-A)
+
+**How the dumper was reached.** The GUI console is dead on this build, but UE4SS also binds the dumper to **Lua** as
+`DumpAllObjects` (`Mod/LuaMod.cpp`), so a four-line mod reaches it headlessly: `ue4ss\Mods\LltDump` calls it once through
+`ExecuteWithDelay(180000, ...)`, and `[ObjectDumper] DumpOffsetsAndSizes = 1` (already the default) makes the output carry
+the numbers. Result: **`ue4ss\UE4SS_ObjectDump.txt`, 47.7 MB**, one line per object and per property with its offset.
+
+**The widget half, read straight out of that dump** (`[o: ...]` is the offset, hex):
+
+```
+ObjectProperty /Script/UMG.Widget:Slot            [o: 30]
+EnumProperty   /Script/UMG.Widget:Visibility      [o: DC]
+ObjectProperty /Script/UMG.UserWidget:WidgetTree  [o: 278]
+ObjectProperty /Script/UMG.WidgetTree:RootWidget  [o: 30]
+TextProperty   /Script/UMG.TextBlock:Text         [o: 1A0]
+ObjectProperty /Script/UMG.PanelSlot:Content      [o: 30]
+```
+
+Saved as `ue5/UMG-5.4-offsets-2026-12-07.txt`. `UTextBlock::Text` at **0x1A0** is the number the 4.27 probe spent a whole
+milestone looking for; here it is one line of the build's own reflection.
+
+**The structural half**, from UE4SS's offset finder in the same session
+(`ue5/UE4SS-5.4-offsets-2026-12-07.txt`, 64 lines). **Five numbers moved since 4.27**, and each of them would have
+produced plausible noise rather than a crash if it had been carried over:
+
+| what | 4.27 (`ObjectLayout.h`) | **5.4** |
+| --- | --- | --- |
+| `FField::Next` | `0x20` | **`0x18`** |
+| `FField::NamePrivate` | `0x28` | **`0x20`** |
+| `FProperty::Offset_Internal` | `0x4C` | **`0x44`** |
+| `FProperty::PropertyLinkNext` | `0x58` | **`0x48`** |
+| `FText` size | `0x18` | **`0x10`** |
+
+**And these are unchanged on 5.4**, which is why the shim's invariants are the same ones:
+
+```
+UObjectBase: ObjectFlags 0x8, InternalIndex_Private 0xC, ClassPrivate 0x10, NamePrivate 0x18, OuterPrivate 0x20
+UStruct: SuperStruct 0x40, ChildProperties 0x50, PropertyLink 0x70
+FField: ClassPrivate 0x8, Owner 0x10, FlagsPrivate 0x28
+FProperty: ArrayDim 0x30, ElementSize 0x34, PropertyFlags 0x38
+FUObjectArray::ObjObjects 0x10;  FUObjectItem 0x18 stride (Object 0x0, Flags 0x8, ClusterRootIndex 0xC, SerialNumber 0x10)
+TUObjectArray: MaxElements 0x10, NumElements 0x14, MaxChunks 0x18, NumChunks 0x1C
+```
+
+**What is still missing: one number, `ITextData::GetDisplayString`'s vtable slot.** On 4.27 it is slot 2, read from
+UE4SS's generated 4.27 map. That map for 5.4 is not in this checkout (`generated_include` holds only `MacroSetter.hpp`),
+and the object dump does not carry vtable slots. The shim already validates the slot at runtime (the pointer has to land
+inside the game image), so the 5.4 entry can ship with a candidate slot and a check that refuses it, which is cheaper than
+a general dump.
+
+**Machine state:** the game is stopped; `dwmapi.dll`, `ue4ss\` and the `LltDump` mod stay in the game folder; the
+`UE4SS_ObjectDump.txt` (47.7 MB) and `UHTHeaderDump` (23 k files) are regenerated and not tracked.
+
+## RX-15 M10d · The shim accepts a UE 5.4 build: M2 to M5 pass, M6 refuses by design (2026-12-07, M-A)
+
+**What changed.** `BuildLayout.h` is the build table now: one entry per engine build, carrying the two RVAs, the array
+layout, `UObjectBase`/`UStruct`, `FField`/`FProperty` and `FText`, each with the tool and file its numbers came from.
+`FindObjectArrayByStructure` no longer trusts a version string: it walks the table, and **the structure check decides
+which build this is** -- the first layout whose array satisfies the invariants is the build, and every candidate that
+fails is logged with its score. That matters because UE5's Shipping executable has no version resource at all.
+
+**Verification, x64, stilled on `Habitat-Win64-Shipping.exe`:**
+
+```
+build: UE 4.27 Shipping (Last Train Home) -> REFUSED at RVA 0x5F9C9B0 (nothing readable there)
+build: UE 5.4 Shipping (Still Wakes the Deep) ACCEPTED at RVA 0x999F6E0, num=46954
+diag gobjects: ACCEPTED array 0x7FF7CC20F6E0 (RVA 0x999F6E0) max=2162688 num=46954 maxChunks=33 numChunks=1
+               item0=FULL vtableInImage=yes score=6/6
+diag walk [first]: 46954 object(s) with a vtable inside the image, 0 outside, 0 null, 0 unreadable
+diag walk [first]: 1 self-referential class object(s), UClass at 0x1AF03FF8200
+diag names: self-referential class object is named "Class" -- predicted "Class": MATCH
+diag widgets [first]: M5 class gate PASSED: TextBlock class 0x1AF079E0A00, RichTextBlock class 0x1AF079E2C00
+diag widgets [first]: 82 text widget(s) (77 TextBlock, 5 RichTextBlock) among 46954 object(s)
+diag text [live]: M6 REFUSED: the TextBlock class has no property named "Text" in its PropertyLink chain
+```
+
+So **M2, M3, M4 and M5 pass on 5.4 with the numbers the tools gave**, including `FName::ToString` called through SEI at
+the 5.4 RVA. **M6 refuses**, and it is supposed to: the property walk still carries 4.27's five moved numbers, and the
+shim says so in one line instead of misreading a widget. `RX-15 M10e` is the swap of those five through the table.
+
+**A machine defect found on the way, and fixed.** `OpenLog` built `%USERPROFILE%\Documents\llt-unreal-shim.log`. On M-A
+`%USERPROFILE%\Documents` exists, is read-only, and refuses every create -- so the shim loaded, ran, and wrote nothing,
+which looked exactly like a failed injection. It now asks the shell for the real Documents folder and, when that write
+fails, falls back to `%LOCALAPPDATA%\LltUnrealShim\`. Two silent `OutputDebugStringA` lines say which path refused. This is
+a shim-wide fix: it has nothing to do with UE 5.4 and would have bitten any future engine.
+
+**Two operational facts for the next run:**
+
+- `loader\build.ps1` needs the Rogue Trader install (`$GameDir`) and fails on a machine without it. The injector is one
+  `cl` line, so it was built directly: `cl /nologo /W4 /EHsc /O2 /MT /DUNICODE /D_UNICODE llt-inject.cpp /link
+  /OUT:out\llt-inject.exe`. **The antivirus deleted `loader\out\llt-inject.exe` between runs** (RX-17e's story), so it
+  must be rebuilt and used in the same session.
+- UE4SS must be **disabled** for this run (`dwmapi.dll` renamed away), because two object-array walkers in one process
+  would describe the pair rather than the shim.
+
+## RX-15 M10e · The property walk reads 5.4's own offsets -- and `GetDisplayString` cannot be called the 4.27 way (2026-12-07, M-A)
+
+**What changed.** Every layout number the property walk and the FText path use now comes from `g_layout`, the build the
+structure check accepted -- the five that moved (`FField::NamePrivate 0x20`, `FField::Next 0x18`,
+`FProperty::Offset_Internal 0x44`, `FProperty::PropertyLinkNext 0x48`, `FText 0x10`) and the ones that did not
+(`ClassPrivate 0x10`, `NamePrivate 0x18`, `OuterPrivate 0x20`, `SuperStruct 0x40`, `PropertyLink 0x70`).
+
+**M6 now works on 5.4.** The widget numbers agree with the independent dump to the byte:
+
+```
+diag text [live]: TextBlock property "Text" at offset 0x1A0 (FProperty 0x2985CB7A880), FText is 0x10 bytes
+```
+
+`0x1A0` is exactly what `UMG-5.4-offsets-2026-12-07.txt` says, produced by a different tool with no shared code -- the
+same kind of agreement M2's `3882 UClass` count gave 4.27. Visibility resolves too (`Visible`, `SelfHitTestInvisible`
+instead of `visibility unknown`), because it walks the same property chain.
+
+**The blocker, and why the obvious fix was rejected.** The text itself still does not come out:
+
+```
+diag ftext [m10c]: refused the engine call (1): the answer is not a string
+diag ftext [m10c]: refused the engine call (1): the call faulted        <- after trying the neighbouring slots
+```
+
+Two findings, both from running it:
+
+1. **UE 5.4's `ITextData::GetDisplayString` takes an out-parameter.** The 4.27 signature returns `const FString&`; UE5
+   returns `void` and writes into a caller-provided buffer. Calling it with one argument therefore leaves `rdx` holding
+   whatever was there, and the callee writes through it -- an access violation at best. The slot scan that tried slots
+   2..7 was **removed** after that run: a fault is caught by the SEH guard, but a *valid* wrong pointer would write into
+   the game's memory, and a research tool does not get to mutate the game to find out. `BuildLayout.h` now carries **0**
+   for a build whose convention is not derived, and the shim says exactly that:
+   `refused the engine call: this build's GetDisplayString convention is not derived (RX-15 M10f)`.
+2. **The measured-string fallback does not exist for 5.4 either.** `FText` is 0x10 bytes there (one `TSharedRef`), so
+   the 4.27 probe's `+0x28` is meaningless and is disabled when the table says 0 -- the shim refuses rather than reading
+   whatever is at the start of a pointee. The 5.4 probe's shapes are visible in the log (`pointee + 0x28: "???"`,
+   `+ 0x28: "Default__CommonDateTimeTextBlock"`), and they are names, not captions, which is what a wrong offset looks
+   like when the shape check is loose.
+
+**So RX-15's remaining work is one call, not a layout.** `M10f` is: derive the 5.4 call -- a `void GetDisplayString(out)`
+through the same SEH guard with a buffer this process owns -- or read the display string inside `FTextData` at the offset
+the probe finds for 5.4. Everything before it is done: the build is identified, the array is walked, `Class` resolves,
+`TextBlock` is found, and `Text`'s offset is read from the class's own reflection.
+
+## RX-15 M10f · The out-parameter call refuses too, and the lead that is left (2026-12-07, M-A)
+
+**What was tried.** `BuildLayout.h` gained `itextDataGetterStyle`: `0` for 4.27's "the getter returns the FString", `2`
+for UE5's "the getter writes into an out-parameter". For style 2 the shim calls slots 2 and 3 with a zeroed 0x20 buffer
+**it owns**, validates the FString shape that comes back, snapshots the characters under SEH, and believes the answer only
+if it validates. That is safe by construction: a wrong slot can produce a wrong string, never a write into the game's
+memory, because the callee's only writable pointer is ours.
+
+**What happened.** Neither slot wrote a usable string:
+
+```
+diag ftext [m10c]: refused the engine call (1): no out-parameter slot wrote a string (RX-15 M10f)
+```
+
+and the same refusal on every read afterwards. So on this build the display getter is not reached by a `void(self, out)`
+call at vtable slots 2 or 3. Two readings, and the log cannot yet tell them apart:
+
+- the out-parameter is not an `FString&` but a UE5 string builder, which a zeroed buffer does not satisfy; or
+- the interface's order differs from the one UE5's own headers suggest.
+
+**The lead that is left is not a call at all.** The probe's fallback reads the `FString` inside the `FTextData` pointee,
+and on 5.4 it *finds strings* at `+0x28` -- the same offset 4.27 measured:
+
+```
+diag text [live]: "vBuildInfoText" ... pointee 0x...500 + 0x28: "???"
+diag text [live]: "vDateTimeText" ... pointee 0x...700 + 0x28: "Default__CommonDateTimeTextBlock"
+diag text [live]: "vFPSText"       ... pointee 0x...6C0 + 0x28: "Text"
+```
+
+All three are **debug HUD widgets of the game's own information panel**, not captions, so these are not disproof -- a
+class default object's source string really can be its own name. What would settle it is the same read on a real caption
+widget during dialogue. That is the next run: put `0x28` in the 5.4 table as a **candidate** (marked as such, because the
+member order matching 4.27 is a hypothesis until a caption comes out), start the game into the opening scene, and scan
+while a subtitle is on screen.
+
+**State of RX-15:** build identified, array walked, `Class` resolved, `TextBlock` found, `Text` at `0x1A0` -- all measured
+against the build itself. **Text acquisition is the only thing left**, and it is now a question of which of two shapes the
+5.4 `FText` uses, not of any layout number.
+
+## RX-15 M10g · UE 5.4 text is read, and it reaches the wire (2026-12-07, M-A)
+
+**The measurement that settled M10f's question.** Starting the game and reading three live debug HUD widgets through the
+probe's window scan gave the panel's own on-screen text at `+0x28`, the same offset 4.27 measured:
+
+```
+diag text [live]:   pointee 0x2E1B358F440 + 0x28: "Version 1.0 B1234
+Date: 01/01/2001"
+diag text [live]:   pointee 0x2E1B358F240 + 0x28: "Date: 01/01/2001
+Time: 00:00:00.0000"
+diag text [live]:   pointee 0x2E1B358F640 + 0x28: "FPS : 0"
+```
+
+So `FTextData + 0x28` is the `FString` on 5.4 as well, and the earlier `"???"` / `"Text"` readings were a different
+session's widgets, not a disproof. The offset is now 0x28 in `kBuild54`, measured rather than hypothesised.
+
+**One correction to a safety claim in M10f.** Calling the getter as `fn(self, out)` is not the out-parameter convention at
+all: a function that *returns* an `FString` by value receives its hidden return buffer in `rcx` and `this` in `rdx`, so the
+M10f order pointed `rcx` at the game's own `FTextData`. It did not fault, which is worse than if it had -- it wrote an
+`FString` header into the object. The call is now `fn(out, self)` with a 0x100 buffer we own (`CallTextGetterSret`), and
+**it still returns nothing usable**, so the 5.4 getter remains underived. It no longer matters for reading text: the
+`+0x28` path is the one that works, and `ReadWidgetText` falls through to it.
+
+**The result.** One session at the main menu, one injection, 84 raw events on the wire -- every one a string that is on
+screen, read out of the running UE 5.4 build:
+
+```
+{"v":1,"kind":"raw","seq":1,"tick":1,"t":219,"engine":"unreal","panel":"BuildInfoHorizontalBox","widget":"vBuildInfoText","text":"Version 1.0 B1234\r\nDate: 01/01/2001"}
+{"v":1,"kind":"raw","seq":40,"tick":1,"t":234,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"The quick brown fox jumped over the lazy dog\r\n..."}
+{"v":1,"kind":"raw","seq":59,"tick":60,"t":50953,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"The quick brown fox jumped over the lazy dog\r\n..."}
+```
+
+117 text widgets were classified live across the session (117 at the last scan of 114 + 3 hidden), 84 of them rendered,
+and the replay through the same classifier the Lua tap was validated against agrees with the log line for line:
+
+```
+replayed 84 line(s): 84 raw event(s) in 2 tick(s), 0 ignored, 0 LINE verdict(s)
+```
+
+**0 LINE verdicts, and that is the honest count, not a defect.** This was a main-menu session: the dialogue widget on
+screen was the game's own *debug* dialogue panel carrying the designer's `The quick brown fox...` placeholder, and a LINE
+needs a speaker-and-line pair across ticks. The capture is kept as `ue5/wire-5.4-main-menu-2026-12-07.jsonl` so the
+replay can be re-run without the game.
+
+**What is left:** a session that reaches real dialogue. Everything up to the classifier is now proven on UE 5.4 -- build
+identified, array walked, `Class` resolved, `TextBlock` found, `Text` at `0x1A0`, `FText` at `+0x28`, text on the wire.
+The last gate is one `LINE` from a real caption, and that needs the opening scene played.
+
+## RX-15 M10h · Real dialogue on the wire, and why the verdict is still `TEXT` (2026-12-08, M-A)
+
+The owner played the opening scene. One session, one injection, 380 scans, 339600 ticks. The wire carries
+**37 caption events, 33 of them distinct real dialogue lines**, each with the speaker inside the string:
+
+```
+{"v":1,"kind":"raw","seq":107,"tick":824,"t":106594,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Trots:  Look. There's no escaping that there's gonnae be a dozen more rigs up here by the end of next year,"}
+{"v":1,"kind":"raw","seq":116,"tick":879,"t":132297,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"O'Connor:  He's got a point though, Gibbo."}
+{"v":1,"kind":"raw","seq":136,"tick":987,"engine":"unreal","panel":"Border_Text","widget":"DialogueText","text":"Brodie:  Really filling the lad with confidence there, Caz."}
+```
+
+Capture: `ue5/wire-5.4-dialogue-2026-12-08.jsonl`. **Text acquisition on UE 5.4 is no longer in question.**
+
+**The replay still says `0 LINE verdict(s)`**, and the reason is the classifier's shape, not the shim's facts:
+
+```
+replayed 139 line(s): 139 raw event(s) in 40 tick(s), 0 ignored, 0 LINE verdict(s)
+```
+
+Rung 3 needs a name plate and a caption as **two widgets in one panel**. This game writes them **into one string**
+(`Trots:  text`). It also has a real plate -- `HorizontalBox_0/DialogueNameText = "Brodie"` beside
+`HorizontalBox_0/DialogueTextSeparator = ": "` -- but that plate is in panel `HorizontalBox`, while the caption is in
+panel `Border_Text`, so no panel-scoped pairing can join the two.
+
+**A second finding, recorded but not acted on.** The plate and the separator changed 95 times more often than they reached
+the wire: 234 `diag text [live]` change lines against 139 events. Their own `Visibility` reads `Visible`, so
+`IsEffectivelyVisible` is refusing them somewhere in the ancestor walk. Nothing is blocked by it today -- the caption
+string already carries the speaker -- but it is a real disagreement between two reads of the same widget, and
+`ue5/shim-5.4-caption-changes-2026-12-08.txt` is the evidence.
+
+**Proposal, needs the owner's decision: rung 5, an inline caption.** A widget whose text is `Name:  line` speaks for
+itself, so the classifier could take the speaker from the prefix and the caption from the rest, once two consecutive
+inline captions from the same widget differ. That is where the judgement belongs (WIRE.md section 1 keeps the shim
+fact-only), and it would serve every game that formats the speaker into the line. The risk it has to be tested against is
+the label that is not a speaker (`FPS : 0`, `Date: 01/01/2001`), so the rule needs positive and negative cases in
+`ClassifyTest.cpp` before it is believed.
+
+## RX-15 M10i · Rung 5, and RX-15's gate passes on the owner's capture (2026-12-08, M-A)
+
+**The rule.** `LooksLikeInlineCaption(text, speaker, line)` splits a caption that carries its own speaker, and the
+classifier confirms a panel on the **second differing inline caption from the same widget** -- rung 4's rule applied to one
+string instead of two. Five conditions, each one there because a HUD label on this capture would otherwise pass:
+
+| Condition | What it rejects |
+| --- | --- |
+| a colon exists, not at position 0 | text with no speaker at all |
+| the colon is on the first line | `Version 1.0 B1234` / `Date: 01/01/2001` |
+| the prefix does not end in a space | `FPS : 0`, which writes the space before the colon |
+| no digit in the prefix, and the prefix passes `LooksLikeSpeaker` | `Scene 01:`, `Version 1.0:`, a whole sentence with a colon in it |
+| at least 6 bytes and one letter on the line's **first** line | `Date: 01/01/2001`, timestamps, bare numbers |
+
+**The tests.** Five new cases in `ClassifyTest.cpp`, 95 checks in total, 0 failures:
+
+```
+95 checks, 0 failure(s)
+```
+
+They cover the two-sighting confirmation, a speaker change with no plate, an inline caption that never changes staying
+`TEXT`, the whole negative set above, and the splitter itself on `O'Connor:  ...` and `ALL:  (laughter)`.
+
+**The owner's capture, replayed:**
+
+```
+replayed 139 line(s): 139 raw event(s) in 40 tick(s), 0 ignored, 32 LINE verdict(s)
+```
+
+- **32 `LINE` verdicts**, every one from `Border_Text/DialogueText`, each with its speaker split out: `because they pricks
+  in Westminster want their grubby wee hands on Scotland's oil.`, `Ah Christ, no this again.`, `Aw come on!`
+- 1 `DIALOGUE` confirmation, at the second caption of the scene.
+- The first caption of the scene is `TEXT`: one sighting is not proof, which is the rule working rather than a miss.
+- Nothing from the main menu, the options panel or the debug HUD became a `LINE`.
+
+**RX-15's verify line is met:** the M3/M5/M6-equivalent counts against the independent tool, plus one real `LINE` from a
+dialogue capture. `shim-unreal` is no longer a 4.27-only tool.

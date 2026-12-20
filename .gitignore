@@ -1,0 +1,22 @@
+# Build outputs (the build.ps1 scripts write into out\ and build\)
+out/
+build/
+**/out/
+**/build/
+bin/
+obj/
+refs/
+
+# Anything the compiler leaves behind
+*.obj
+*.exe
+*.dll
+*.lib
+*.pdb
+*.ilk
+*.exp
+*.idb
+
+# Editor / user files
+*.user
+.vs/
