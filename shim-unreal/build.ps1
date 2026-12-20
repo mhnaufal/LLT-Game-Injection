@@ -17,13 +17,27 @@ $loader = Join-Path (Split-Path -Parent $here) 'loader'
 $out = Join-Path $here 'out'
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 
-$vcvars = @(
-    "$env:ProgramFiles\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat",
-    "$env:ProgramFiles\Microsoft Visual Studio\2022\Professional\VC\Auxiliary\Build\vcvars64.bat",
-    "$env:ProgramFiles\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat",
-    "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $vcvars) { throw 'no vcvars64.bat found; install the VS C++ workload' }
+# vswhere first: finds Visual Studio 2022, 2026 and the Build Tools alike, in any edition. The plain paths below are a
+# fallback for an installation that has no vswhere.exe (GitHub's windows-latest runner has no 2022 Community folder).
+$vcvars = $null
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (Test-Path $vswhere) {
+    $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath |
+        Select-Object -First 1
+    if ($vsPath) {
+        $candidate = Join-Path $vsPath 'VC\Auxiliary\Build\vcvars64.bat'
+        if (Test-Path $candidate) { $vcvars = $candidate }
+    }
+}
+if (-not $vcvars) {
+    $vcvars = @(
+        "$env:ProgramFiles\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat",
+        "$env:ProgramFiles\Microsoft Visual Studio\2022\Professional\VC\Auxiliary\Build\vcvars64.bat",
+        "$env:ProgramFiles\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat",
+        "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $vcvars) { throw 'no vcvars64.bat found; install the VS C++ workload (Desktop development with C++)' }
 
 $minhook = Join-Path $loader 'third_party\minhook'
 foreach ($required in @(
